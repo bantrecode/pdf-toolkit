@@ -56,6 +56,7 @@ android {
 
     buildTypes {
         release {
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Chưa có khoá riêng thì ký tạm bằng khoá debug để vẫn cài thử được;
             // bản phát hành thật phải có khoá riêng (xem README).
             signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
