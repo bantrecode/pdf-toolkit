@@ -7,7 +7,7 @@ import '../../../core/utils/pdf_page_assembler.dart';
 /// Tách/trích xuất trang bằng PDFium (giữ nguyên chữ, vector).
 class PdfSplitService {
   PdfSplitService({Future<String> Function()? outputDir})
-      : _outputDir = outputDir ?? _defaultOutputDir;
+    : _outputDir = outputDir ?? _defaultOutputDir;
 
   final Future<String> Function() _outputDir;
 
@@ -16,22 +16,24 @@ class PdfSplitService {
 
   /// Tạo PDF mới chỉ gồm các trang [selectedPageIndexes] (tính từ 0),
   /// giữ đúng thứ tự truyền vào. Trả về đường dẫn file kết quả.
-  Future<String> split(
-      String inputPath, List<int> selectedPageIndexes) async {
+  Future<String> split(String inputPath, List<int> selectedPageIndexes) async {
     if (selectedPageIndexes.isEmpty) {
       throw const PdfProcessException('Chưa chọn trang nào');
     }
     final base = p.basenameWithoutExtension(inputPath);
     final outPath = p.join(
-        await _outputDir(), FileUtils.timestampedName('Split_$base'));
+      await _outputDir(),
+      FileUtils.timestampedName('Split_$base'),
+    );
     final source = await PdfPageAssembler.open(inputPath, 0);
     try {
       final count = source.pages.length;
       if (selectedPageIndexes.any((i) => i < 0 || i >= count)) {
         throw const PdfProcessException('Số trang được chọn không hợp lệ');
       }
-      await PdfPageAssembler.write(
-          outPath, [for (final i in selectedPageIndexes) source.pages[i]]);
+      await PdfPageAssembler.write(outPath, [
+        for (final i in selectedPageIndexes) source.pages[i],
+      ]);
       return outPath;
     } on AppException {
       rethrow;

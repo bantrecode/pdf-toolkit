@@ -5,15 +5,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/utils/platform_support.dart';
+import '../../../core/widgets/watermark_settings.dart';
 import '../../pdf_viewer/presentation/pdf_viewer_screen.dart';
 import '../../unlock/presentation/unlock_dialog.dart';
 import '../application/id_card_controller.dart';
+import 'id_card_camera_screen.dart';
 
 class IdCardMergeScreen extends ConsumerWidget {
   const IdCardMergeScreen({super.key});
 
   Future<void> _choose(
-      BuildContext context, IdCardController controller, CardSide side) async {
+    BuildContext context,
+    IdCardController controller,
+    CardSide side,
+  ) async {
     if (!PlatformSupport.supportsCameraAndCrop) {
       await controller.pickImage(side, ImageSource.gallery);
       return;
@@ -38,7 +43,35 @@ class IdCardMergeScreen extends ConsumerWidget {
         ),
       ),
     );
-    if (source != null) await controller.pickImage(side, source);
+    if (source == ImageSource.camera) {
+      if (context.mounted) await _guided(context, controller, [side]);
+    } else if (source != null) {
+      await controller.pickImage(side, source);
+    }
+  }
+
+  /// Chụp bằng khung hướng dẫn; mặt trước xong tự chuyển sang mặt sau.
+  Future<void> _guided(
+    BuildContext context,
+    IdCardController controller,
+    List<CardSide> sides,
+  ) async {
+    final paths = await Navigator.of(context).push<List<String>>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => IdCardCameraScreen(sides: sides),
+      ),
+    );
+    if (paths == null || paths.length != sides.length) return;
+    String? pathOf(CardSide s) {
+      final i = sides.indexOf(s);
+      return i < 0 ? null : paths[i];
+    }
+
+    controller.setCaptured(
+      front: pathOf(CardSide.front),
+      back: pathOf(CardSide.back),
+    );
   }
 
   @override
@@ -52,6 +85,20 @@ class IdCardMergeScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (PlatformSupport.supportsCameraAndCrop)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: FilledButton.tonalIcon(
+                onPressed: exporting
+                    ? null
+                    : () => _guided(context, controller, const [
+                        CardSide.front,
+                        CardSide.back,
+                      ]),
+                icon: const Icon(Icons.credit_card),
+                label: const Text('Chụp 2 mặt bằng khung chuẩn'),
+              ),
+            ),
           _CardSlot(
             label: 'Chọn Mặt Trước',
             path: state.frontPath,
@@ -73,6 +120,21 @@ class IdCardMergeScreen extends ConsumerWidget {
             value: state.softBorder,
             onChanged: exporting ? null : controller.setSoftBorder,
           ),
+          SwitchListTile(
+            title: const Text('Đóng dấu chống giả mạo'),
+            subtitle: const Text('Chèn chữ mờ lên cả hai mặt thẻ'),
+            value: state.watermarkOn,
+            onChanged: exporting ? null : controller.setWatermarkOn,
+          ),
+          if (state.watermarkOn)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: WatermarkSettings(
+                value: state.watermark,
+                enabled: !exporting,
+                onChanged: controller.setWatermark,
+              ),
+            ),
           if (!PlatformSupport.supportsCameraAndCrop)
             const Padding(
               padding: EdgeInsets.only(top: 8),
@@ -85,8 +147,10 @@ class IdCardMergeScreen extends ConsumerWidget {
           if (state.error != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(state.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              child: Text(
+                state.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
         ],
       ),
@@ -96,10 +160,14 @@ class IdCardMergeScreen extends ConsumerWidget {
           onPressed: state.canExport
               ? () async {
                   final out = await controller.export(
-                      requestUnlock: () => showUnlockDialog(context));
+                    requestUnlock: () => showUnlockDialog(context),
+                  );
                   if (out != null && context.mounted) {
-                    Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => PdfViewerScreen(path: out)));
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => PdfViewerScreen(path: out),
+                      ),
+                    );
                   }
                 }
               : null,
@@ -107,7 +175,8 @@ class IdCardMergeScreen extends ConsumerWidget {
               ? const SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Text('Xuất file PDF A4'),
         ),
       ),
@@ -116,7 +185,11 @@ class IdCardMergeScreen extends ConsumerWidget {
 }
 
 class _CardSlot extends StatelessWidget {
-  const _CardSlot({required this.label, required this.path, required this.onTap});
+  const _CardSlot({
+    required this.label,
+    required this.path,
+    required this.onTap,
+  });
 
   final String label;
   final String? path;

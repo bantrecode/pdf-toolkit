@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' show Size;
 
 import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
@@ -11,6 +12,7 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/pdf_page_assembler.dart';
 import '../../../core/utils/pdf_raster.dart';
+import '../../../core/utils/signature_placement.dart';
 
 /// 1 trang trong màn hình sắp xếp: trang gốc [source] (từ 0) và số lần xoay 90°.
 class PageEdit {
@@ -24,7 +26,7 @@ class PageEdit {
 /// Các thao tác PDF nâng cao. Mọi file ra nằm trong thư mục riêng của app.
 class PdfToolsService {
   PdfToolsService({Future<String> Function()? outputDir})
-      : _outputDir = outputDir ?? _defaultOutputDir;
+    : _outputDir = outputDir ?? _defaultOutputDir;
 
   final Future<String> Function() _outputDir;
 
@@ -40,10 +42,12 @@ class PdfToolsService {
       if (edits.any((e) => e.source < 0 || e.source >= count)) {
         throw const PdfProcessException('Số trang không hợp lệ');
       }
-      final out = p.join(await _outputDir(),
-          FileUtils.timestampedName('Organized_${_base(inputPath)}'));
+      final out = p.join(
+        await _outputDir(),
+        FileUtils.timestampedName('Organized_${_base(inputPath)}'),
+      );
       await PdfPageAssembler.write(out, [
-        for (final e in edits) _rotate(source.pages[e.source], e.quarterTurns)
+        for (final e in edits) _rotate(source.pages[e.source], e.quarterTurns),
       ]);
       return out;
     } on AppException {
@@ -70,16 +74,18 @@ class PdfToolsService {
   }) async {
     final doc = await PdfPageAssembler.open(inputPath, 0);
     try {
-      final stamp =
-          FileUtils.timestampedName('Images_${_base(inputPath)}')
-              .replaceAll('.pdf', '');
+      final stamp = FileUtils.timestampedName('Images_${_base(inputPath)}')
+          .replaceAll('.pdf', '');
       final dir = Directory(p.join(await _outputDir(), stamp));
       await dir.create(recursive: true);
       final files = <String>[];
       final total = doc.pages.length;
       for (var i = 0; i < total; i++) {
-        final jpg = await PdfRaster.renderJpeg(doc.pages[i],
-            scale: 150 / 72, quality: 90);
+        final jpg = await PdfRaster.renderJpeg(
+          doc.pages[i],
+          scale: 150 / 72,
+          quality: 90,
+        );
         final f = File(p.join(dir.path, 'trang_${i + 1}.jpg'));
         await f.writeAsBytes(jpg, flush: true);
         files.add(f.path);
@@ -135,56 +141,180 @@ class PdfToolsService {
       for (var i = 0; i < total; i++) {
         final page = doc.pages[i];
         final bg = pw.MemoryImage(
-            await PdfRaster.renderJpeg(page, scale: 2.0, quality: 85));
+          await PdfRaster.renderJpeg(page, scale: 2.0, quality: 85),
+        );
         final w = page.width;
         final h = page.height;
-        out.addPage(pw.Page(
-          pageFormat: PdfPageFormat(w, h),
-          margin: pw.EdgeInsets.zero,
-          build: (_) => pw.Stack(children: [
-            pw.Positioned(
-                left: 0,
-                top: 0,
-                child: pw.Image(bg, width: w, height: h, fit: pw.BoxFit.fill)),
-            if (wm != null)
-              pw.Positioned(
-                left: 0,
-                top: 0,
-                child: pw.SizedBox(
-                  width: w,
-                  height: h,
-                  child: pw.Center(
-                    child: pw.Transform.rotate(
-                      angle: math.pi / 6,
-                      child: pw.Image(wm, width: w * 0.7),
+        out.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat(w, h),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Stack(
+              children: [
+                pw.Positioned(
+                  left: 0,
+                  top: 0,
+                  child: pw.Image(bg, width: w, height: h, fit: pw.BoxFit.fill),
+                ),
+                if (wm != null)
+                  pw.Positioned(
+                    left: 0,
+                    top: 0,
+                    child: pw.SizedBox(
+                      width: w,
+                      height: h,
+                      child: pw.Center(
+                        child: pw.Transform.rotate(
+                          angle: math.pi / 6,
+                          child: pw.Image(wm, width: w * 0.7),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            if (pageNumbers)
-              pw.Positioned(
-                left: 0,
-                bottom: 14,
-                child: pw.SizedBox(
-                  width: w,
-                  child: pw.Center(
-                    child: pw.Text('${i + 1} / $total',
-                        style: const pw.TextStyle(fontSize: 10)),
+                if (pageNumbers)
+                  pw.Positioned(
+                    left: 0,
+                    bottom: 14,
+                    child: pw.SizedBox(
+                      width: w,
+                      child: pw.Center(
+                        child: pw.Text(
+                          '${i + 1} / $total',
+                          style: const pw.TextStyle(fontSize: 10),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-          ]),
-        ));
+              ],
+            ),
+          ),
+        );
         onProgress?.call(i + 1, total);
       }
-      final path = p.join(await _outputDir(),
-          FileUtils.timestampedName('Stamped_${_base(inputPath)}'));
+      final path = p.join(
+        await _outputDir(),
+        FileUtils.timestampedName('Stamped_${_base(inputPath)}'),
+      );
       await File(path).writeAsBytes(await out.save(), flush: true);
       return path;
     } on AppException {
       rethrow;
     } catch (_) {
       throw const PdfProcessException('Không chèn được watermark / số trang');
+    } finally {
+      await doc.dispose();
+    }
+  }
+
+  /// Số trang của PDF.
+  Future<int> pageCount(String inputPath) async {
+    final doc = await PdfPageAssembler.open(inputPath, 0);
+    try {
+      return doc.pages.length;
+    } finally {
+      await doc.dispose();
+    }
+  }
+
+  /// Render 1 trang (từ 0) thành JPG tạm để người dùng đặt chữ ký lên.
+  Future<String> renderPage(String inputPath, int index) async {
+    final doc = await PdfPageAssembler.open(inputPath, 0);
+    try {
+      if (index < 0 || index >= doc.pages.length) {
+        throw const PdfProcessException('Số trang không hợp lệ');
+      }
+      final jpg = await PdfRaster.renderJpeg(
+        doc.pages[index],
+        scale: 1.5,
+        quality: 85,
+      );
+      final dir = await Directory.systemTemp.createTemp('sign_page_');
+      final f = File(p.join(dir.path, 'page_${index + 1}.jpg'));
+      await f.writeAsBytes(jpg, flush: true);
+      return f.path;
+    } on AppException {
+      rethrow;
+    } catch (_) {
+      throw const PdfProcessException('Không mở được trang để ký');
+    } finally {
+      await doc.dispose();
+    }
+  }
+
+  /// Chèn chữ ký lên các trang ([byPage]: số trang từ 0 -> danh sách vị trí
+  /// chuẩn hoá). Đánh đổi: các trang được render lại thành ảnh nên mất chữ
+  /// chọn được (giống chèn watermark).
+  Future<String> sign(
+    String inputPath,
+    Map<int, List<SignaturePlacement>> byPage, {
+    void Function(int done, int total)? onProgress,
+  }) async {
+    final signed = {
+      for (final e in byPage.entries)
+        if (e.value.isNotEmpty) e.key: e.value,
+    };
+    if (signed.isEmpty) {
+      throw const PdfProcessException('Chưa đặt chữ ký nào');
+    }
+    final doc = await PdfPageAssembler.open(inputPath, 0);
+    try {
+      final total = doc.pages.length;
+      final out = pw.Document(compress: true);
+      for (var i = 0; i < total; i++) {
+        final page = doc.pages[i];
+        final w = page.width;
+        final h = page.height;
+        final bg = pw.MemoryImage(
+          await PdfRaster.renderJpeg(page, scale: 2.0, quality: 88),
+        );
+        final marks = <pw.Widget>[];
+        for (final sp in signed[i] ?? const <SignaturePlacement>[]) {
+          final px = placementToPixels(sp, Size(w, h));
+          final image = pw.MemoryImage(await File(sp.path).readAsBytes());
+          marks.add(
+            pw.Positioned(
+              left: px.center.dx - px.width / 2,
+              top: px.center.dy - px.height / 2,
+              child: pw.SizedBox(
+                width: px.width,
+                height: px.height,
+                // Màn hình xoay theo chiều kim đồng hồ, PDF theo ngược chiều.
+                child: pw.Transform.rotate(
+                  angle: -px.rotation,
+                  child: pw.Image(image, fit: pw.BoxFit.fill),
+                ),
+              ),
+            ),
+          );
+        }
+        out.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat(w, h),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Stack(
+              children: [
+                pw.Positioned(
+                  left: 0,
+                  top: 0,
+                  child: pw.Image(bg, width: w, height: h, fit: pw.BoxFit.fill),
+                ),
+                ...marks,
+              ],
+            ),
+          ),
+        );
+        onProgress?.call(i + 1, total);
+      }
+      final path = p.join(
+        await _outputDir(),
+        FileUtils.timestampedName('Signed_${_base(inputPath)}'),
+      );
+      await File(path).writeAsBytes(await out.save(), flush: true);
+      return path;
+    } on AppException {
+      rethrow;
+    } catch (_) {
+      throw const PdfProcessException('Không chèn được chữ ký');
     } finally {
       await doc.dispose();
     }

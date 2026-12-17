@@ -11,8 +11,8 @@ void main() {
     Directory('${dir.path}/scan_work').createSync();
     File('${dir.path}/scan_work/b.jpg').writeAsStringSync('y');
 
-    final removed =
-        await SecureCleanupService(tempDir: () async => dir).wipeTemp();
+    final removed = await SecureCleanupService(tempDir: () async => dir)
+        .wipeTemp();
 
     expect(removed, 2);
     expect(dir.existsSync(), isTrue);
@@ -21,6 +21,9 @@ void main() {
 
   test('thư mục không tồn tại thì trả về 0, không ném lỗi', () async {
     final missing = Directory('${Directory.systemTemp.path}/no_such_dir_xyz');
-    expect(await SecureCleanupService(tempDir: () async => missing).wipeTemp(), 0);
+    expect(
+      await SecureCleanupService(tempDir: () async => missing).wipeTemp(),
+      0,
+    );
   });
 }

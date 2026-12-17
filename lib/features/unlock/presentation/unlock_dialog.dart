@@ -57,12 +57,16 @@ class _UnlockDialogState extends ConsumerState<_UnlockDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Xem một video ngắn để dùng miễn phí mọi tính năng '
-              'trong 24 giờ. Quảng cáo giúp ứng dụng duy trì miễn phí.'),
+          const Text(
+            'Xem một video ngắn để dùng miễn phí mọi tính năng '
+            'trong 24 giờ. Quảng cáo giúp ứng dụng duy trì miễn phí.',
+          ),
           if (_message != null) ...[
             const SizedBox(height: 12),
-            Text(_message!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _message!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ],
         ],
       ),
@@ -77,7 +81,8 @@ class _UnlockDialogState extends ConsumerState<_UnlockDialog> {
               ? const SizedBox(
                   width: 16,
                   height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2))
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Icon(Icons.play_circle_outline),
           label: const Text('Xem video'),
         ),

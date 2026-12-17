@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -39,16 +40,15 @@ class CompressResult {
   bool get isSmaller => compressedBytes < originalBytes;
 
   /// Phần trăm đã giảm (âm nếu file lớn hơn bản gốc).
-  double get reducedPercent => originalBytes == 0
-      ? 0
-      : (1 - compressedBytes / originalBytes) * 100;
+  double get reducedPercent =>
+      originalBytes == 0 ? 0 : (1 - compressedBytes / originalBytes) * 100;
 }
 
 /// Nén PDF bằng cách render từng trang -> JPEG -> dựng lại PDF.
 /// Đánh đổi: trang trở thành ảnh nên không còn chọn/tìm được chữ.
 class PdfCompressService {
   PdfCompressService({Future<String> Function()? outputDir})
-      : _outputDir = outputDir ?? _defaultOutputDir;
+    : _outputDir = outputDir ?? _defaultOutputDir;
 
   final Future<String> Function() _outputDir;
 
@@ -80,20 +80,27 @@ class PdfCompressService {
       for (var i = 0; i < total; i++) {
         onProgress?.call(i, total);
         final page = doc.pages[i];
-        final jpg = await PdfRaster.renderJpeg(page,
-            scale: level.scale, quality: level.quality);
+        final jpg = await PdfRaster.renderJpeg(
+          page,
+          scale: level.scale,
+          quality: level.quality,
+        );
 
-        out.addPage(pw.Page(
-          pageFormat: PdfPageFormat(page.width, page.height),
-          margin: pw.EdgeInsets.zero,
-          build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
-        ));
+        out.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat(page.width, page.height),
+            margin: pw.EdgeInsets.zero,
+            build: (_) => pw.Image(pw.MemoryImage(jpg), fit: pw.BoxFit.fill),
+          ),
+        );
       }
       onProgress?.call(total, total);
 
       final base = p.basenameWithoutExtension(inputPath);
       final outPath = p.join(
-          await _outputDir(), FileUtils.timestampedName('Compressed_$base'));
+        await _outputDir(),
+        FileUtils.timestampedName('Compressed_$base'),
+      );
       await File(outPath).writeAsBytes(await out.save());
       return CompressResult(
         outputPath: outPath,
@@ -105,4 +112,3 @@ class PdfCompressService {
     }
   }
 }
-

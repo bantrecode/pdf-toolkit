@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:cunning_document_scanner/cunning_document_scanner.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show decodeImageFromList;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -10,6 +12,11 @@ import 'package:path_provider/path_provider.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/platform_support.dart';
+import '../../../core/utils/signature_placement.dart';
+import '../../../core/utils/watermark.dart';
+import 'ocr_service.dart';
+import 'perspective_warp.dart';
+import 'scan_eraser.dart';
 import 'scan_image_processor.dart';
 
 /// Quét/nhập ảnh tài liệu, xử lý bộ lọc và xuất PDF.
@@ -53,7 +60,8 @@ class DocumentScanService {
     } on CunningDocumentScannerException catch (e) {
       if (e.code == 'permission_denied') {
         throw const AppException(
-            'Chưa có quyền dùng camera. Hãy cấp quyền trong Cài đặt.');
+          'Chưa có quyền dùng camera. Hãy cấp quyền trong Cài đặt.',
+        );
       }
       throw const AppException('Không mở được máy quét tài liệu');
     }
@@ -136,34 +144,61 @@ class DocumentScanService {
   /// Xuất toàn bộ trang thành 1 file PDF trong thư mục của app.
   Future<String> exportPdf(
     List<ScanPageSpec> pages, {
+    ScanPaper paper = ScanPaper.a4,
+    OcrService? ocr,
+    Uint8List? fontBytes,
+    WatermarkRaster? watermark,
     void Function(int done, int total)? onProgress,
   }) async {
     if (pages.isEmpty) throw const AppException('Chưa có trang nào để xuất');
     final work = await _work();
     final processed = <String>[];
+    final layers = <List<OcrLine>>[];
+    final searchable = ocr != null && fontBytes != null;
+    final steps = pages.length * (searchable ? 2 : 1);
+    var done = 0;
     try {
       for (var i = 0; i < pages.length; i++) {
         final s = pages[i];
-        processed.add(await compute(
-          processScanImage,
-          ScanProcessRequest(
-            inputPath: s.originalPath,
-            outputPath: p.join(work.path, 'ex_${_uniqueName('.jpg')}'),
-            filterIndex: s.filter.index,
-            quarterTurns: s.quarterTurns,
-            maxSide: exportMaxSide,
-            quality: 88,
-            brightness: s.brightness,
-            contrast: s.contrast,
+        processed.add(
+          await compute(
+            processScanImage,
+            ScanProcessRequest(
+              inputPath: s.originalPath,
+              outputPath: p.join(work.path, 'ex_${_uniqueName('.jpg')}'),
+              filterIndex: s.filter.index,
+              quarterTurns: s.quarterTurns,
+              maxSide: exportMaxSide,
+              quality: 88,
+              brightness: s.brightness,
+              contrast: s.contrast,
+              watermark: watermark,
+              signatures: await _loadSignatures(s),
+            ),
           ),
-        ));
-        onProgress?.call(i + 1, pages.length);
+        );
+        onProgress?.call(++done, steps);
+        if (searchable) {
+          layers.add(await _recognizeLines(s, ocr));
+          onProgress?.call(++done, steps);
+        }
       }
       final dir = outputDir ?? await FileUtils.outputDirectory();
       await dir.create(recursive: true);
-      final out = p.join(dir.path, FileUtils.timestampedName('Scan'));
+      final out = p.join(
+        dir.path,
+        FileUtils.timestampedName(searchable ? 'ScanOCR' : 'Scan'),
+      );
       return await compute(
-          _buildPdf, ScanPdfRequest(imagePaths: processed, outputPath: out));
+        _buildPdf,
+        ScanPdfRequest(
+          imagePaths: processed,
+          outputPath: out,
+          paper: paper,
+          textLayers: searchable ? layers : null,
+          fontBytes: searchable ? fontBytes : null,
+        ),
+      );
     } on AppException {
       rethrow;
     } catch (_) {
@@ -177,9 +212,78 @@ class DocumentScanService {
     }
   }
 
+  /// OCR 1 trang (ảnh xám 2000px) và trả các dòng chữ với toạ độ chuẩn hoá.
+  Future<List<OcrLine>> _recognizeLines(ScanPageSpec s, OcrService ocr) async {
+    final path = await renderForOcr(s);
+    try {
+      final bytes = await File(path).readAsBytes();
+      final decoded = await decodeImageFromList(bytes);
+      final (w, h) = (decoded.width, decoded.height);
+      decoded.dispose();
+      return (await ocr.recognizeDetailed(path, w, h)).lines;
+    } finally {
+      try {
+        File(path).deleteSync();
+      } catch (_) {}
+    }
+  }
+
+  /// Xoá các nét bút trên ảnh [originalPath] (đã xoay [quarterTurns]) và ghi
+  /// ảnh mới vào thư mục tạm. [maxSide] = 0 giữ nguyên độ phân giải.
+  Future<String> eraseImage(
+    String originalPath,
+    int quarterTurns,
+    List<EraseStroke> strokes, {
+    int maxSide = 0,
+    int quality = 95,
+  }) async {
+    final work = await _work();
+    return compute(
+      eraseFile,
+      EraseRequest(
+        inputPath: originalPath,
+        outputPath: p.join(work.path, 'er_${_uniqueName('.jpg')}'),
+        strokes: strokes,
+        quarterTurns: quarterTurns,
+        maxSide: maxSide,
+        quality: quality,
+      ),
+    );
+  }
+
+  /// Nắn phối cảnh theo 4 góc [quad] trên ảnh [originalPath] (đã xoay [quarterTurns]).
+  Future<String> warpImage(
+    String originalPath,
+    int quarterTurns,
+    List<double> quad,
+  ) async {
+    final work = await _work();
+    return compute(
+      warpFile,
+      WarpRequest(
+        inputPath: originalPath,
+        outputPath: p.join(work.path, 'wp_${_uniqueName('.jpg')}'),
+        quad: quad,
+        quarterTurns: quarterTurns,
+      ),
+    );
+  }
+
+  /// Lưu văn bản thành file .txt UTF-8 (có BOM để Notepad hiển thị đúng tiếng Việt).
+  Future<String> saveText(String text) async {
+    final dir = outputDir ?? await FileUtils.outputDirectory();
+    await dir.create(recursive: true);
+    final name = FileUtils.timestampedName('Scan_VanBan')
+        .replaceAll('.pdf', '.txt');
+    final path = p.join(dir.path, name);
+    await File(path).writeAsBytes([0xEF, 0xBB, 0xBF, ...utf8.encode(text)]);
+    return path;
+  }
+
   /// Lưu từng trang thành ảnh JPG trong thư mục của app.
   Future<List<String>> exportImages(
     List<ScanPageSpec> pages, {
+    WatermarkRaster? watermark,
     void Function(int done, int total)? onProgress,
   }) async {
     if (pages.isEmpty) throw const AppException('Chưa có trang nào để xuất');
@@ -190,19 +294,23 @@ class DocumentScanService {
     try {
       for (var i = 0; i < pages.length; i++) {
         final s = pages[i];
-        out.add(await compute(
-          processScanImage,
-          ScanProcessRequest(
-            inputPath: s.originalPath,
-            outputPath: p.join(dir.path, '${stamp}_${i + 1}.jpg'),
-            filterIndex: s.filter.index,
-            quarterTurns: s.quarterTurns,
-            maxSide: exportMaxSide,
-            quality: 90,
-            brightness: s.brightness,
-            contrast: s.contrast,
+        out.add(
+          await compute(
+            processScanImage,
+            ScanProcessRequest(
+              inputPath: s.originalPath,
+              outputPath: p.join(dir.path, '${stamp}_${i + 1}.jpg'),
+              filterIndex: s.filter.index,
+              quarterTurns: s.quarterTurns,
+              maxSide: exportMaxSide,
+              quality: 90,
+              brightness: s.brightness,
+              contrast: s.contrast,
+              watermark: watermark,
+              signatures: await _loadSignatures(s),
+            ),
           ),
-        ));
+        );
         onProgress?.call(i + 1, pages.length);
       }
       return out;
@@ -227,9 +335,14 @@ class DocumentScanService {
     );
   }
 
+  Future<List<SignatureRaster>> _loadSignatures(ScanPageSpec s) async => [
+    for (final p in s.signatures) await SignatureRaster.load(p),
+  ];
+
   /// Xoá ảnh tạm của phiên quét.
   Future<void> clearWork() async {
-    final dir = workDir ??
+    final dir =
+        workDir ??
         Directory(p.join((await getTemporaryDirectory()).path, 'scan_work'));
     if (await dir.exists()) await dir.delete(recursive: true);
     if (PlatformSupport.supportsCameraAndCrop) {
@@ -250,10 +363,14 @@ class ScanPageSpec {
     this.quarterTurns, {
     this.brightness = 0,
     this.contrast = 1.0,
+    this.signatures = const [],
   });
   final String originalPath;
   final ScanFilter filter;
   final int quarterTurns;
   final int brightness;
   final double contrast;
+
+  /// Chữ ký đặt trên trang (toạ độ chuẩn hoá, sau khi xoay).
+  final List<SignaturePlacement> signatures;
 }

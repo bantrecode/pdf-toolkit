@@ -14,9 +14,11 @@ void main() {
 
     test('sai cú pháp hoặc vượt số trang thì ném FormatException', () {
       for (final bad in ['abc', '0', '3-1', '1-11', '', '1--2']) {
-        expect(() => PdfSplitService.parsePageRanges(bad, 10),
-            throwsFormatException,
-            reason: bad);
+        expect(
+          () => PdfSplitService.parsePageRanges(bad, 10),
+          throwsFormatException,
+          reason: bad,
+        );
       }
     });
   });

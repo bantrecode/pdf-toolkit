@@ -36,18 +36,18 @@ class MergeState {
     String? error,
     bool clearError = false,
     bool clearOutput = false,
-  }) =>
-      MergeState(
-        files: files ?? this.files,
-        status: status ?? this.status,
-        outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => MergeState(
+    files: files ?? this.files,
+    status: status ?? this.status,
+    outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 final mergePdfControllerProvider =
     NotifierProvider.autoDispose<MergePdfController, MergeState>(
-        MergePdfController.new);
+      MergePdfController.new,
+    );
 
 class MergePdfController extends Notifier<MergeState> {
   final PdfPickerService _picker = PdfPickerService();
@@ -77,16 +77,23 @@ class MergePdfController extends Notifier<MergeState> {
 
   void removeAt(int index) {
     final list = [...state.files]..removeAt(index);
-    state = state.copyWith(files: list, clearError: true, clearOutput: true,
-        status: MergeStatus.idle);
+    state = state.copyWith(
+      files: list,
+      clearError: true,
+      clearOutput: true,
+      status: MergeStatus.idle,
+    );
   }
 
   void reorder(int oldIndex, int newIndex) {
     final list = [...state.files];
     // newIndex đã được ReorderableListView.onReorderItem điều chỉnh sẵn.
     list.insert(newIndex, list.removeAt(oldIndex));
-    state = state.copyWith(files: list, clearOutput: true,
-        status: MergeStatus.idle);
+    state = state.copyWith(
+      files: list,
+      clearOutput: true,
+      status: MergeStatus.idle,
+    );
   }
 
   /// Kiểm tra quyền rồi ghép. [requestUnlock] do UI cung cấp: hiện hộp thoại
@@ -103,7 +110,10 @@ class MergePdfController extends Notifier<MergeState> {
     }
 
     state = state.copyWith(
-        status: MergeStatus.merging, clearError: true, clearOutput: true);
+      status: MergeStatus.merging,
+      clearError: true,
+      clearOutput: true,
+    );
     try {
       final out = await ref
           .read(pdfMergeServiceProvider)
@@ -112,15 +122,21 @@ class MergePdfController extends Notifier<MergeState> {
       state = state.copyWith(status: MergeStatus.success, outputPath: out);
     } on PdfPasswordException catch (e) {
       state = state.copyWith(
-          status: MergeStatus.idle, error: _withName(e.message, e.fileIndex));
+        status: MergeStatus.idle,
+        error: _withName(e.message, e.fileIndex),
+      );
     } on PdfCorruptedException catch (e) {
       state = state.copyWith(
-          status: MergeStatus.idle, error: _withName(e.message, e.fileIndex));
+        status: MergeStatus.idle,
+        error: _withName(e.message, e.fileIndex),
+      );
     } on AppException catch (e) {
       state = state.copyWith(status: MergeStatus.idle, error: e.message);
     } catch (_) {
       state = state.copyWith(
-          status: MergeStatus.idle, error: 'Đã xảy ra lỗi khi ghép file');
+        status: MergeStatus.idle,
+        error: 'Đã xảy ra lỗi khi ghép file',
+      );
     }
   }
 

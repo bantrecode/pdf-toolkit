@@ -26,10 +26,10 @@ Future<void> main() async {
     unawaited(container.read(adServiceProvider).initialize());
   }
 
-  runApp(UncontrolledProviderScope(
-    container: container,
-    child: const MaterialApp(
-      home: HomeScreen(),
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(home: HomeScreen()),
     ),
-  ));
+  );
 }

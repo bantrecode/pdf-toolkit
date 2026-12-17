@@ -42,8 +42,11 @@ class PdfPickerService {
       final tmp = await getTemporaryDirectory();
       final dir = Directory(p.join(tmp.path, 'pdf_picks'));
       await dir.create(recursive: true);
-      path = p.join(dir.path, '${DateTime.now().microsecondsSinceEpoch}_'
-          '${_counter++}.pdf');
+      path = p.join(
+        dir.path,
+        '${DateTime.now().microsecondsSinceEpoch}_'
+        '${_counter++}.pdf',
+      );
       final sink = File(path).openWrite();
       try {
         await sink.addStream(f.readAsByteStream());

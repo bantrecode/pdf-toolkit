@@ -32,8 +32,11 @@ class MergePdfScreen extends ConsumerWidget {
                       return ListTile(
                         key: ValueKey(f.path),
                         leading: CircleAvatar(child: Text('${i + 1}')),
-                        title: Text(f.name,
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                        title: Text(
+                          f.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         subtitle: Text(FileUtils.formatSize(f.size)),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -41,8 +44,9 @@ class MergePdfScreen extends ConsumerWidget {
                             IconButton(
                               icon: const Icon(Icons.close),
                               tooltip: 'Bỏ file',
-                              onPressed:
-                                  merging ? null : () => controller.removeAt(i),
+                              onPressed: merging
+                                  ? null
+                                  : () => controller.removeAt(i),
                             ),
                             ReorderableDragStartListener(
                               index: i,
@@ -57,8 +61,10 @@ class MergePdfScreen extends ConsumerWidget {
           if (state.error != null)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(state.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              child: Text(
+                state.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           if (state.status == MergeStatus.success && state.outputPath != null)
             ResultBar(path: state.outputPath!, title: 'Ghép thành công'),
@@ -76,13 +82,15 @@ class MergePdfScreen extends ConsumerWidget {
                   child: FilledButton(
                     onPressed: state.canMerge
                         ? () => controller.merge(
-                            requestUnlock: () => showUnlockDialog(context))
+                            requestUnlock: () => showUnlockDialog(context),
+                          )
                         : null,
                     child: merging
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Text('Ghép PDF'),
                   ),
                 ),

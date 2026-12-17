@@ -17,8 +17,7 @@ abstract final class PdfRaster {
     required int quality,
     int maxPixelSide = defaultMaxPixelSide,
   }) async {
-    final s =
-        math.min(scale, maxPixelSide / math.max(page.width, page.height));
+    final s = math.min(scale, maxPixelSide / math.max(page.width, page.height));
     final w = (page.width * s).round();
     final h = (page.height * s).round();
     final raw = await page.render(
@@ -34,8 +33,12 @@ abstract final class PdfRaster {
     try {
       return await compute(
         _encodeJpeg,
-        _EncodeArgs(Uint8List.fromList(raw.pixels), raw.width, raw.height,
-            quality),
+        _EncodeArgs(
+          Uint8List.fromList(raw.pixels),
+          raw.width,
+          raw.height,
+          quality,
+        ),
       );
     } finally {
       raw.dispose();

@@ -109,7 +109,10 @@ class AdService {
     if (_loadAttempts >= _maxRetries) return;
     _loadAttempts++;
     _retryTimer?.cancel();
-    _retryTimer = Timer(Duration(seconds: 2 << _loadAttempts), preloadRewardedAd);
+    _retryTimer = Timer(
+      Duration(seconds: 2 << _loadAttempts),
+      preloadRewardedAd,
+    );
   }
 
   /// Hiển thị quảng cáo. Hoàn tất khi người dùng đóng quảng cáo.
@@ -131,9 +134,11 @@ class AdService {
         ad.dispose();
         unawaited(preloadRewardedAd()); // tải lại ngay cho lần sau
         if (!completer.isCompleted) {
-          completer.complete(earned
-              ? AdShowResult.rewarded
-              : AdShowResult.dismissedWithoutReward);
+          completer.complete(
+            earned
+                ? AdShowResult.rewarded
+                : AdShowResult.dismissedWithoutReward,
+          );
         }
       },
       onAdFailedToShowFullScreenContent: (ad, error) {

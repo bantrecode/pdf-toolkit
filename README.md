@@ -7,9 +7,10 @@ Mọi xử lý diễn ra trên máy, không gửi tài liệu lên mạng.
 
 | Nhóm | Tính năng |
 |---|---|
-| Quét tài liệu | Quét bằng camera (tự nhận cạnh giấy, nhiều trang), nhập ảnh có sẵn, cắt/xoay, 6 bộ lọc (Gốc, Màu rõ nét, Màu sống động, Làm sáng, Xám, Đen trắng), chỉnh sáng/tương phản, sắp xếp trang, xuất PDF hoặc ảnh JPG |
-| OCR | Trích văn bản từ trang quét ngay trên máy (Android/iOS, ML Kit) |
-| Giấy tờ | Ghép 2 mặt CCCD vào 1 trang A4 |
+| Quét tài liệu | Quét bằng camera (tự nhận cạnh giấy, nhiều trang), nhập ảnh có sẵn, cắt chữ nhật, **căn 4 góc thủ công (nắn phối cảnh)**, xoay, 6 bộ lọc (Gốc, Màu rõ nét, Màu sống động, Làm sáng, Xám, Đen trắng), chỉnh sáng/tương phản, **bút xoá chữ viết tay/vết bẩn (lấp bằng màu giấy)**, **đóng dấu chống giả mạo**, sắp xếp trang, xuất PDF (khổ **A4** hoặc **theo ảnh**) hoặc ảnh JPG |
+| Ký tên | Vẽ chữ ký bằng tay (nét thanh/đậm theo tốc độ, mực đen/xanh bút bi/đỏ, hoàn tác), lưu thư viện nhiều chữ ký (PNG trong suốt, tự cắt viền); đặt lên trang bằng kéo, chụm/xoay; gộp lên ảnh khi xuất PDF/JPG ở màn quét, hoặc ký bất kỳ trang nào của PDF có sẵn ở Công cụ PDF |
+| OCR | Trích văn bản trên máy (Android/iOS, ML Kit, tiếng Việt + Anh): sửa nhanh, sao chép, lưu `.txt`, xuất **PDF tìm kiếm được** (ảnh + lớp chữ vô hình, bôi đen/tìm/sao chép được) |
+| Giấy tờ | Ghép 2 mặt CCCD/thẻ vào giữa 1 trang A4 đúng kích thước thật (85,6 x 54 mm). Di động: **camera có khung chuẩn tỷ lệ thẻ**, chụp mặt trước rồi tự chuyển mặt sau, tự cắt theo khung; có **watermark** (chữ, màu, độ mờ, cỡ, góc xoay, lặp/ở góc) |
 | PDF | Ghép, tách, nén, sắp xếp trang (kéo thả/xoay/xoá), PDF → ảnh, PDF → văn bản, watermark, đánh số trang |
 
 ## Cài đặt từ GitHub

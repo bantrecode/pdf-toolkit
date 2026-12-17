@@ -7,7 +7,7 @@ import 'storage_service.dart';
 /// Không biết gì về quảng cáo hay UI.
 class UnlockManagerService {
   UnlockManagerService(this._storage, {DateTime Function()? clock})
-      : _clock = clock ?? DateTime.now {
+    : _clock = clock ?? DateTime.now {
     // Người dùng mới: tặng sẵn lượt dùng thử.
     if (!_storage.containsKey(PrefsKeys.freeCredits)) {
       _storage.setInt(PrefsKeys.freeCredits, AppConstants.initialFreeCredits);
@@ -74,7 +74,9 @@ class UnlockManagerService {
   Future<void> unlockFor24Hours() async {
     final expiry = _now.add(AppConstants.unlockDuration);
     await _storage.setInt(
-        PrefsKeys.unlockExpiryMs, expiry.millisecondsSinceEpoch);
+      PrefsKeys.unlockExpiryMs,
+      expiry.millisecondsSinceEpoch,
+    );
     await _touchLastSeen();
   }
 

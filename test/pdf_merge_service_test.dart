@@ -18,8 +18,9 @@ void main() {
     // pdfrx cần thư mục tạm qua path_provider; giả lập bằng thư mục hệ thống.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            const MethodChannel('plugins.flutter.io/path_provider'),
-            (call) async => Directory.systemTemp.path);
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => Directory.systemTemp.path,
+        );
     await rx.pdfrxFlutterInitialize();
   });
 
@@ -45,7 +46,8 @@ void main() {
     final doc = await rx.PdfDocument.openFile(path);
     try {
       return [
-        for (final page in doc.pages) ((await page.loadText())?.fullText ?? '').trim()
+        for (final page in doc.pages)
+          ((await page.loadText())?.fullText ?? '').trim(),
       ];
     } finally {
       await doc.dispose();
@@ -68,8 +70,9 @@ void main() {
     final bad = File('${dir.path}/bad.pdf')..writeAsStringSync('not a pdf');
     await expectLater(
       merge.merge([a, bad.path]),
-      throwsA(isA<PdfCorruptedException>()
-          .having((e) => e.fileIndex, 'fileIndex', 1)),
+      throwsA(
+        isA<PdfCorruptedException>().having((e) => e.fileIndex, 'fileIndex', 1),
+      ),
     );
   });
 
@@ -81,7 +84,6 @@ void main() {
 
   test('tách với chỉ số trang ngoài phạm vi thì báo lỗi', () async {
     final a = await makePdf('A', 2);
-    await expectLater(
-        split.split(a, [5]), throwsA(isA<PdfProcessException>()));
+    await expectLater(split.split(a, [5]), throwsA(isA<PdfProcessException>()));
   });
 }

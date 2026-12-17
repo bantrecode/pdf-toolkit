@@ -6,6 +6,10 @@ import 'package:image/image.dart' as img;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../../../core/utils/watermark.dart';
+import '../../../core/utils/signature_placement.dart';
+import 'ocr_service.dart';
+
 /// Bộ lọc ảnh tài liệu (giống CamScanner).
 enum ScanFilter {
   original('Gốc'),
@@ -30,6 +34,8 @@ class ScanProcessRequest {
     required this.quality,
     this.brightness = 0,
     this.contrast = 1.0,
+    this.watermark,
+    this.signatures = const [],
   });
 
   final String inputPath;
@@ -42,6 +48,12 @@ class ScanProcessRequest {
   /// Độ sáng cộng thêm (-100..100) và hệ số tương phản (0.5..2.0).
   final int brightness;
   final double contrast;
+
+  /// Dấu chữ đóng lên ảnh (chỉ khi xuất), `null` = không đóng dấu.
+  final WatermarkRaster? watermark;
+
+  /// Chữ ký gộp lên ảnh (toạ độ chuẩn hoá theo trang sau khi xoay).
+  final List<SignatureRaster> signatures;
 }
 
 /// Đọc ảnh, xoay, thu nhỏ, áp bộ lọc và ghi JPEG. Chạy trong isolate.
@@ -62,7 +74,14 @@ String processScanImage(ScanProcessRequest r) {
   }
 
   image = applyScanFilter(image, ScanFilter.values[r.filterIndex]);
-  image = applyAdjustment(image, brightness: r.brightness, contrast: r.contrast);
+  image = applyAdjustment(
+    image,
+    brightness: r.brightness,
+    contrast: r.contrast,
+  );
+  final wm = r.watermark;
+  if (wm != null) image = stampWatermark(image, wm);
+  if (r.signatures.isNotEmpty) image = stampSignatures(image, r.signatures);
 
   File(r.outputPath).writeAsBytesSync(img.encodeJpg(image, quality: r.quality));
   return r.outputPath;
@@ -105,7 +124,9 @@ img.Image applyScanFilter(img.Image source, ScanFilter filter) {
         pixels[o + 1] = _gamma(_contrast((g * scale).round()));
         pixels[o + 2] = _gamma(_contrast((b * scale).round()));
       case ScanFilter.grayscale:
-        final y = _contrast(((0.299 * r + 0.587 * g + 0.114 * b) * scale).round());
+        final y = _contrast(
+          ((0.299 * r + 0.587 * g + 0.114 * b) * scale).round(),
+        );
         pixels[o] = y;
         pixels[o + 1] = y;
         pixels[o + 2] = y;
@@ -159,11 +180,18 @@ Uint8List _illuminationMap(img.Image image) {
   final w = image.width;
   final h = image.height;
   final smallW = (w / 16).round().clamp(8, w);
-  var small = img.copyResize(image,
-      width: smallW, interpolation: img.Interpolation.average);
+  var small = img.copyResize(
+    image,
+    width: smallW,
+    interpolation: img.Interpolation.average,
+  );
   small = img.gaussianBlur(small, radius: 2);
-  final big = img.copyResize(small,
-      width: w, height: h, interpolation: img.Interpolation.linear);
+  final big = img.copyResize(
+    small,
+    width: w,
+    height: h,
+    interpolation: img.Interpolation.linear,
+  );
   final p = big.convert(format: img.Format.uint8, numChannels: 3).toUint8List();
   final out = Uint8List(w * h);
   for (var i = 0; i < out.length; i++) {
@@ -173,26 +201,111 @@ Uint8List _illuminationMap(img.Image image) {
   return out;
 }
 
+/// Khổ giấy khi xuất PDF.
+enum ScanPaper {
+  a4('A4'),
+  fitImage('Theo ảnh');
+
+  const ScanPaper(this.label);
+  final String label;
+}
+
 /// Tham số tạo PDF từ các ảnh trang đã xử lý.
 class ScanPdfRequest {
-  const ScanPdfRequest({required this.imagePaths, required this.outputPath});
+  const ScanPdfRequest({
+    required this.imagePaths,
+    required this.outputPath,
+    this.paper = ScanPaper.a4,
+    this.textLayers,
+    this.fontBytes,
+  });
   final List<String> imagePaths;
+  final ScanPaper paper;
+
+  /// Lớp chữ OCR vô hình cho từng trang (cùng thứ tự [imagePaths]); `null` =
+  /// PDF chỉ có ảnh. Cần [fontBytes] (font Unicode có tiếng Việt).
+  final List<List<OcrLine>>? textLayers;
+  final Uint8List? fontBytes;
   final String outputPath;
 }
 
-/// Mỗi ảnh là 1 trang A4 (dọc/ngang theo tỷ lệ ảnh), ảnh vừa khít trang.
+/// A4: mỗi ảnh vừa khít 1 trang A4 (dọc/ngang theo ảnh).
+/// Theo ảnh: trang có đúng tỷ lệ ảnh, không viền trắng.
 Future<String> buildScanPdf(ScanPdfRequest r) async {
   final doc = pw.Document();
-  for (final path in r.imagePaths) {
-    final bytes = File(path).readAsBytesSync();
+  final fontBytes = r.fontBytes;
+  final layers = r.textLayers;
+  final font = (fontBytes != null && layers != null)
+      ? pw.Font.ttf(ByteData.sublistView(fontBytes))
+      : null;
+  for (var index = 0; index < r.imagePaths.length; index++) {
+    final bytes = File(r.imagePaths[index]).readAsBytesSync();
     final image = pw.MemoryImage(bytes);
-    final landscape = (image.width ?? 1) > (image.height ?? 1);
-    final format = landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
-    doc.addPage(pw.Page(
-      pageFormat: format,
-      margin: pw.EdgeInsets.zero,
-      build: (_) => pw.Center(child: pw.Image(image, fit: pw.BoxFit.contain)),
-    ));
+    final iw = (image.width ?? 1).toDouble();
+    final ih = (image.height ?? 1).toDouble();
+    final PdfPageFormat format;
+    if (r.paper == ScanPaper.fitImage) {
+      // Quy đổi pixel sang điểm PDF ở 150 DPI (72 / 150).
+      const k = 72 / 150;
+      format = PdfPageFormat(iw * k, ih * k);
+    } else {
+      format = iw > ih ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
+    }
+
+    // Vùng ảnh thực sự hiển thị trên trang (A4 thì ảnh nằm giữa, vừa khít).
+    final fit = r.paper == ScanPaper.fitImage;
+    final scale = math.min(format.width / iw, format.height / ih);
+    final dw = fit ? format.width : iw * scale;
+    final dh = fit ? format.height : ih * scale;
+    final ox = (format.width - dw) / 2;
+    final oy = (format.height - dh) / 2;
+    final lines = (font != null && index < layers!.length)
+        ? layers[index]
+        : const <OcrLine>[];
+
+    doc.addPage(
+      pw.Page(
+        pageFormat: format,
+        margin: pw.EdgeInsets.zero,
+        build: (_) => pw.Stack(
+          fit: pw.StackFit.expand,
+          children: [
+            pw.Positioned(
+              left: ox,
+              top: oy,
+              child: pw.SizedBox(
+                width: dw,
+                height: dh,
+                child: pw.Image(image, fit: pw.BoxFit.fill),
+              ),
+            ),
+            // Chữ vô hình (chế độ hiển thị 3 Tr) đặt đúng vị trí dòng chữ trong
+            // ảnh: nhìn thấy ảnh, nhưng bôi đen/tìm kiếm/sao chép được chữ.
+            for (final line in lines)
+              pw.Positioned(
+                left: ox + line.left * dw,
+                top: oy + line.top * dh,
+                child: pw.SizedBox(
+                  width: math.max(1, line.width * dw),
+                  height: math.max(1, line.height * dh),
+                  child: pw.FittedBox(
+                    fit: pw.BoxFit.fill,
+                    child: pw.Text(
+                      line.text,
+                      softWrap: false,
+                      style: pw.TextStyle(
+                        font: font,
+                        fontSize: 20,
+                        renderingMode: PdfTextRenderingMode.invisible,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
   File(r.outputPath).writeAsBytesSync(await doc.save());
   return r.outputPath;

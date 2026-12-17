@@ -1,9 +1,16 @@
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../providers/providers.dart';
 import '../../unlock/application/unlock_controller.dart';
 import '../data/document_scan_service.dart';
+import '../../../core/utils/signature_placement.dart';
+import '../../../core/utils/watermark.dart';
+import '../data/perspective_warp.dart';
+import '../data/scan_eraser.dart';
 import '../data/scan_image_processor.dart';
 
 class ScanPage {
@@ -16,6 +23,7 @@ class ScanPage {
     this.brightness = 0,
     this.contrast = 1.0,
     this.processing = false,
+    this.signatures = const [],
   });
 
   final int id;
@@ -27,6 +35,9 @@ class ScanPage {
   final double contrast;
   final bool processing;
 
+  /// Chữ ký đã đặt lên trang này (toạ độ chuẩn hoá theo trang đã xoay).
+  final List<SignaturePlacement> signatures;
+
   ScanPage copyWith({
     String? originalPath,
     String? previewPath,
@@ -35,17 +46,18 @@ class ScanPage {
     int? brightness,
     double? contrast,
     bool? processing,
-  }) =>
-      ScanPage(
-        id: id,
-        originalPath: originalPath ?? this.originalPath,
-        previewPath: previewPath ?? this.previewPath,
-        filter: filter ?? this.filter,
-        quarterTurns: quarterTurns ?? this.quarterTurns,
-        brightness: brightness ?? this.brightness,
-        contrast: contrast ?? this.contrast,
-        processing: processing ?? this.processing,
-      );
+    List<SignaturePlacement>? signatures,
+  }) => ScanPage(
+    id: id,
+    originalPath: originalPath ?? this.originalPath,
+    previewPath: previewPath ?? this.previewPath,
+    filter: filter ?? this.filter,
+    quarterTurns: quarterTurns ?? this.quarterTurns,
+    brightness: brightness ?? this.brightness,
+    contrast: contrast ?? this.contrast,
+    processing: processing ?? this.processing,
+    signatures: signatures ?? this.signatures,
+  );
 }
 
 enum ScanStatus { idle, exporting, success }
@@ -54,6 +66,13 @@ class ScanState {
   const ScanState({
     this.pages = const [],
     this.selected = 0,
+    this.paper = ScanPaper.a4,
+    this.watermarkOn = false,
+    this.watermark = const WatermarkOptions(
+      fontSize: 36,
+      opacity: 0.25,
+      text: 'BẢN SAO',
+    ),
     this.status = ScanStatus.idle,
     this.progress,
     this.outputPath,
@@ -62,6 +81,9 @@ class ScanState {
 
   final List<ScanPage> pages;
   final int selected;
+  final ScanPaper paper;
+  final bool watermarkOn;
+  final WatermarkOptions watermark;
   final ScanStatus status;
   final double? progress;
   final String? outputPath;
@@ -75,6 +97,9 @@ class ScanState {
   ScanState copyWith({
     List<ScanPage>? pages,
     int? selected,
+    ScanPaper? paper,
+    bool? watermarkOn,
+    WatermarkOptions? watermark,
     ScanStatus? status,
     double? progress,
     String? outputPath,
@@ -82,20 +107,23 @@ class ScanState {
     bool clearError = false,
     bool clearOutput = false,
     bool clearProgress = false,
-  }) =>
-      ScanState(
-        pages: pages ?? this.pages,
-        selected: selected ?? this.selected,
-        status: status ?? this.status,
-        progress: clearProgress ? null : (progress ?? this.progress),
-        outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => ScanState(
+    pages: pages ?? this.pages,
+    selected: selected ?? this.selected,
+    paper: paper ?? this.paper,
+    watermarkOn: watermarkOn ?? this.watermarkOn,
+    watermark: watermark ?? this.watermark,
+    status: status ?? this.status,
+    progress: clearProgress ? null : (progress ?? this.progress),
+    outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 final scanDocumentControllerProvider =
     NotifierProvider.autoDispose<ScanDocumentController, ScanState>(
-        ScanDocumentController.new);
+      ScanDocumentController.new,
+    );
 
 class ScanDocumentController extends Notifier<ScanState> {
   int _nextId = 0;
@@ -121,7 +149,7 @@ class ScanDocumentController extends Notifier<ScanState> {
       final paths = await source();
       if (paths.isEmpty) return;
       final added = [
-        for (final path in paths) ScanPage(id: _nextId++, originalPath: path)
+        for (final path in paths) ScanPage(id: _nextId++, originalPath: path),
       ];
       state = state.copyWith(
         pages: [...state.pages, ...added],
@@ -158,8 +186,12 @@ class ScanDocumentController extends Notifier<ScanState> {
     _update(id, (p) => p.copyWith(processing: true));
     try {
       final preview = await _service.renderPreview(
-          page.originalPath, page.filter, page.quarterTurns,
-          brightness: page.brightness, contrast: page.contrast);
+        page.originalPath,
+        page.filter,
+        page.quarterTurns,
+        brightness: page.brightness,
+        contrast: page.contrast,
+      );
       final now = _indexOf(id);
       // Bỏ kết quả cũ nếu người dùng đã đổi bộ lọc/xoay trong lúc chờ.
       if (now < 0 ||
@@ -176,6 +208,8 @@ class ScanDocumentController extends Notifier<ScanState> {
       state = state.copyWith(error: 'Không xử lý được ảnh trang này');
     }
   }
+
+  void setPaper(ScanPaper paper) => state = state.copyWith(paper: paper);
 
   void select(int index) {
     if (index < 0 || index >= state.pages.length) return;
@@ -195,14 +229,19 @@ class ScanDocumentController extends Notifier<ScanState> {
   }
 
   /// Chỉnh sáng (-100..100) / tương phản (0.5..2.0) cho trang hiện tại hoặc mọi trang.
-  Future<void> setAdjust(int brightness, double contrast,
-      {bool allPages = false}) async {
+  Future<void> setAdjust(
+    int brightness,
+    double contrast, {
+    bool allPages = false,
+  }) async {
     final targets = allPages
         ? state.pages.map((p) => p.id).toList()
         : [if (state.current != null) state.current!.id];
     for (final id in targets) {
-      _update(id,
-          (p) => p.copyWith(brightness: brightness, contrast: contrast));
+      _update(
+        id,
+        (p) => p.copyWith(brightness: brightness, contrast: contrast),
+      );
     }
     for (final id in targets) {
       await _refresh(id);
@@ -210,15 +249,23 @@ class ScanDocumentController extends Notifier<ScanState> {
   }
 
   ScanPageSpec _specOf(ScanPage p) => ScanPageSpec(
-      p.originalPath, p.filter, p.quarterTurns,
-      brightness: p.brightness, contrast: p.contrast);
+    p.originalPath,
+    p.filter,
+    p.quarterTurns,
+    brightness: p.brightness,
+    contrast: p.contrast,
+    signatures: p.signatures,
+  );
 
   /// Nhận dạng chữ của trang hiện tại (chỉ di động). Trả về `null` nếu lỗi.
   Future<String?> recognizeText() async {
     final page = state.current;
     if (page == null || state.busy) return null;
     state = state.copyWith(
-        status: ScanStatus.exporting, clearProgress: true, clearError: true);
+      status: ScanStatus.exporting,
+      clearProgress: true,
+      clearError: true,
+    );
     try {
       final path = await _service.renderForOcr(_specOf(page));
       final text = await ref.read(ocrServiceProvider).recognize(path);
@@ -232,7 +279,9 @@ class ScanDocumentController extends Notifier<ScanState> {
       state = state.copyWith(status: ScanStatus.idle, error: e.message);
     } catch (_) {
       state = state.copyWith(
-          status: ScanStatus.idle, error: 'Không nhận dạng được chữ');
+        status: ScanStatus.idle,
+        error: 'Không nhận dạng được chữ',
+      );
     }
     return null;
   }
@@ -241,10 +290,14 @@ class ScanDocumentController extends Notifier<ScanState> {
   Future<List<String>> exportImages() async {
     if (!state.canExport) return const [];
     state = state.copyWith(
-        status: ScanStatus.exporting, progress: 0, clearError: true);
+      status: ScanStatus.exporting,
+      progress: 0,
+      clearError: true,
+    );
     try {
       final out = await _service.exportImages(
         [for (final p in state.pages) _specOf(p)],
+        watermark: await _watermark(),
         onProgress: (done, total) =>
             state = state.copyWith(progress: done / total),
       );
@@ -252,15 +305,34 @@ class ScanDocumentController extends Notifier<ScanState> {
       return out;
     } on AppException catch (e) {
       state = state.copyWith(
-          status: ScanStatus.idle, error: e.message, clearProgress: true);
+        status: ScanStatus.idle,
+        error: e.message,
+        clearProgress: true,
+      );
     }
     return const [];
+  }
+
+  /// Ảnh trang đã xoay + lọc (bản xem trước) để đặt chữ ký. `null` nếu chưa có.
+  String? signatureBase() => state.current?.previewPath;
+
+  void setSignatures(List<SignaturePlacement> value) {
+    final page = state.current;
+    if (page == null) return;
+    _update(page.id, (p) => p.copyWith(signatures: value));
+    state = state.copyWith(clearOutput: true);
   }
 
   Future<void> rotate() async {
     final page = state.current;
     if (page == null) return;
-    _update(page.id, (p) => p.copyWith(quarterTurns: (p.quarterTurns + 1) % 4));
+    _update(
+      page.id,
+      (p) => p.copyWith(
+        quarterTurns: (p.quarterTurns + 1) % 4,
+        signatures: const [],
+      ),
+    );
     await _refresh(page.id);
   }
 
@@ -272,10 +344,96 @@ class ScanDocumentController extends Notifier<ScanState> {
       final path = await _service.cropManually(page.originalPath);
       if (path == null) return;
       // Ảnh mới đã đúng chiều nên bỏ góc xoay cũ.
-      _update(page.id, (p) => p.copyWith(originalPath: path, quarterTurns: 0));
+      _update(
+        page.id,
+        (p) => p.copyWith(
+          originalPath: path,
+          quarterTurns: 0,
+          signatures: const [],
+        ),
+      );
       await _refresh(page.id);
     } catch (_) {
       state = state.copyWith(error: 'Không cắt được ảnh');
+    }
+  }
+
+  /// Ảnh nền cho màn hình bút xoá: bản gốc của trang hiện tại đã xoay đúng
+  /// chiều, chưa áp bộ lọc (để thấy rõ vết cần xoá), thu nhỏ để thao tác mượt.
+  Future<String?> prepareEditBase() async {
+    final page = state.current;
+    if (page == null) return null;
+    try {
+      return await _service.renderPreview(
+        page.originalPath,
+        ScanFilter.original,
+        page.quarterTurns,
+      );
+    } catch (_) {
+      state = state.copyWith(error: 'Không mở được ảnh để xoá');
+      return null;
+    }
+  }
+
+  /// Nắn 4 góc ([quad], thứ tự TL, TR, BR, BL) trên ảnh gốc độ phân giải đầy đủ.
+  Future<void> applyPerspective(Quad quad) async {
+    final page = state.current;
+    if (page == null) return;
+    _update(page.id, (p) => p.copyWith(processing: true));
+    try {
+      final path = await _service.warpImage(
+        page.originalPath,
+        page.quarterTurns,
+        quad,
+      );
+      _update(
+        page.id,
+        (p) => p.copyWith(
+          originalPath: path,
+          quarterTurns: 0,
+          signatures: const [],
+        ),
+      );
+      await _refresh(page.id);
+    } catch (_) {
+      _update(page.id, (p) => p.copyWith(processing: false));
+      state = state.copyWith(error: 'Không nắn được 4 góc trang');
+    }
+  }
+
+  /// Xoá thử trên ảnh nền nhỏ để xem trước kết quả.
+  Future<String> renderErasePreview(
+    String basePath,
+    List<EraseStroke> strokes,
+  ) => _service.eraseImage(basePath, 0, strokes, quality: 90);
+
+  /// Áp các nét xoá lên ảnh gốc độ phân giải đầy đủ của trang hiện tại.
+  /// Ảnh mới đã đúng chiều nên góc xoay được đặt lại về 0.
+  Future<void> applyErase(List<EraseStroke> strokes) async {
+    final page = state.current;
+    if (page == null || strokes.isEmpty) return;
+    _update(page.id, (p) => p.copyWith(processing: true));
+    try {
+      final path = await _service.eraseImage(
+        page.originalPath,
+        page.quarterTurns,
+        strokes,
+      );
+      _update(page.id, (p) => p.copyWith(originalPath: path, quarterTurns: 0));
+      await _refresh(page.id);
+    } catch (_) {
+      _update(page.id, (p) => p.copyWith(processing: false));
+      state = state.copyWith(error: 'Không xoá được vùng đã tô');
+    }
+  }
+
+  /// Lưu văn bản OCR thành file .txt (UTF-8) trong thư mục của app.
+  Future<String?> saveText(String text) async {
+    try {
+      return await _service.saveText(text);
+    } catch (_) {
+      state = state.copyWith(error: 'Không lưu được file văn bản');
+      return null;
     }
   }
 
@@ -295,12 +453,30 @@ class ScanDocumentController extends Notifier<ScanState> {
     final list = [...state.pages];
     final moved = list.removeAt(oldIndex);
     list.insert(newIndex, moved);
-    state = state.copyWith(
-        pages: list, selected: newIndex, clearOutput: true);
+    state = state.copyWith(pages: list, selected: newIndex, clearOutput: true);
   }
 
-  /// Trả về đường dẫn PDF nếu xuất thành công.
-  Future<String?> export({required Future<bool> Function() requestUnlock}) async {
+  /// Dấu chữ bitmap nếu đang bật và có nội dung.
+  Future<WatermarkRaster?> _watermark() async =>
+      state.watermarkOn ? WatermarkRaster.create(state.watermark) : null;
+
+  void setWatermarkOn(bool value) =>
+      state = state.copyWith(watermarkOn: value, clearOutput: true);
+
+  void setWatermark(WatermarkOptions value) =>
+      state = state.copyWith(watermark: value, clearOutput: true);
+
+  Future<Uint8List> _loadFont() async =>
+      (await rootBundle.load('assets/fonts/NotoSans-Regular.ttf')).buffer
+          .asUint8List();
+
+  /// Trả về đường dẫn PDF nếu xuất thành công. [searchable]: chèn lớp chữ OCR
+  /// vô hình để bôi đen/tìm kiếm/sao chép được (chỉ di động).
+
+  Future<String?> export({
+    required Future<bool> Function() requestUnlock,
+    bool searchable = false,
+  }) async {
     if (!state.canExport) return null;
 
     final unlock = ref.read(unlockControllerProvider);
@@ -312,30 +488,42 @@ class ScanDocumentController extends Notifier<ScanState> {
     }
 
     state = state.copyWith(
-        status: ScanStatus.exporting,
-        progress: 0,
-        clearError: true,
-        clearOutput: true);
+      status: ScanStatus.exporting,
+      progress: 0,
+      clearError: true,
+      clearOutput: true,
+    );
     try {
-      final specs = [
-        for (final p in state.pages)
-          _specOf(p)
-      ];
-      final out = await _service.exportPdf(specs, onProgress: (done, total) {
-        state = state.copyWith(progress: done / total);
-      });
+      final specs = [for (final p in state.pages) _specOf(p)];
+      final out = await _service.exportPdf(
+        specs,
+        paper: state.paper,
+        watermark: await _watermark(),
+        ocr: searchable ? ref.read(ocrServiceProvider) : null,
+        fontBytes: searchable ? await _loadFont() : null,
+        onProgress: (done, total) {
+          state = state.copyWith(progress: done / total);
+        },
+      );
       await unlock.commitUsage(decision);
       state = state.copyWith(
-          status: ScanStatus.success, outputPath: out, clearProgress: true);
+        status: ScanStatus.success,
+        outputPath: out,
+        clearProgress: true,
+      );
       return out;
     } on AppException catch (e) {
       state = state.copyWith(
-          status: ScanStatus.idle, error: e.message, clearProgress: true);
+        status: ScanStatus.idle,
+        error: e.message,
+        clearProgress: true,
+      );
     } catch (_) {
       state = state.copyWith(
-          status: ScanStatus.idle,
-          error: 'Đã xảy ra lỗi khi tạo PDF',
-          clearProgress: true);
+        status: ScanStatus.idle,
+        error: 'Đã xảy ra lỗi khi tạo PDF',
+        clearProgress: true,
+      );
     }
     return null;
   }

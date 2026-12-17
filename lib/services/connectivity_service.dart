@@ -6,7 +6,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 /// internet thật sự thông. Việc tải quảng cáo thất bại vẫn được xử lý riêng.
 class ConnectivityService {
   ConnectivityService([Connectivity? connectivity])
-      : _connectivity = connectivity ?? Connectivity();
+    : _connectivity = connectivity ?? Connectivity();
 
   final Connectivity _connectivity;
 

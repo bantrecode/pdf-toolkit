@@ -23,12 +23,17 @@ class OrganizePdfScreen extends ConsumerWidget {
         children: [
           ListTile(
             leading: const Icon(Icons.picture_as_pdf),
-            title: Text(state.file?.name ?? 'Chưa chọn file',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(
+              state.file?.name ?? 'Chưa chọn file',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             subtitle: state.file == null
                 ? null
-                : Text('${state.pages.length} trang · '
-                    '${FileUtils.formatSize(state.file!.size)}'),
+                : Text(
+                    '${state.pages.length} trang · '
+                    '${FileUtils.formatSize(state.file!.size)}',
+                  ),
             trailing: OutlinedButton(
               onPressed: state.busy ? null : c.pickFile,
               child: Text(state.file == null ? 'Chọn file' : 'Đổi file'),
@@ -54,12 +59,16 @@ class OrganizePdfScreen extends ConsumerWidget {
                             child: RotatedBox(
                               quarterTurns: edit.quarterTurns,
                               child: PdfPageView(
-                                  document: doc, pageNumber: edit.source + 1),
+                                document: doc,
+                                pageNumber: edit.source + 1,
+                              ),
                             ),
                           ),
                         ),
                         Expanded(
-                          child: Text('Vị trí ${i + 1}  (trang gốc ${edit.source + 1})'),
+                          child: Text(
+                            'Vị trí ${i + 1}  (trang gốc ${edit.source + 1})',
+                          ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.rotate_right),
@@ -88,14 +97,18 @@ class OrganizePdfScreen extends ConsumerWidget {
             )
           else
             const Expanded(
-                child: Center(child: Text('Chọn một file PDF để bắt đầu'))),
+              child: Center(child: Text('Chọn một file PDF để bắt đầu')),
+            ),
           if (state.error != null)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(state.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              child: Text(
+                state.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
-          if (state.status == OrganizeStatus.success && state.outputPath != null)
+          if (state.status == OrganizeStatus.success &&
+              state.outputPath != null)
             ResultBar(path: state.outputPath!, title: 'Đã lưu PDF mới'),
           SafeArea(
             minimum: const EdgeInsets.all(12),
@@ -103,13 +116,15 @@ class OrganizePdfScreen extends ConsumerWidget {
               width: double.infinity,
               child: FilledButton(
                 onPressed: doc != null && !state.busy
-                    ? () => c.save(requestUnlock: () => showUnlockDialog(context))
+                    ? () =>
+                          c.save(requestUnlock: () => showUnlockDialog(context))
                     : null,
                 child: state.status == OrganizeStatus.saving
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : const Text('Lưu PDF'),
               ),
             ),

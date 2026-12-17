@@ -15,7 +15,10 @@ abstract final class TextImage {
       text: TextSpan(
         text: text,
         style: TextStyle(
-            fontSize: fontSize, color: color, fontWeight: FontWeight.bold),
+          fontSize: fontSize,
+          color: color,
+          fontWeight: FontWeight.bold,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();

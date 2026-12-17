@@ -16,8 +16,9 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            const MethodChannel('plugins.flutter.io/path_provider'),
-            (call) async => Directory.systemTemp.path);
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => Directory.systemTemp.path,
+        );
     await rx.pdfrxFlutterInitialize();
   });
 
@@ -41,7 +42,8 @@ void main() {
     final doc = await rx.PdfDocument.openFile(path);
     try {
       return [
-        for (final p in doc.pages) ((await p.loadText())?.fullText ?? '').trim()
+        for (final p in doc.pages)
+          ((await p.loadText())?.fullText ?? '').trim(),
       ];
     } finally {
       await doc.dispose();
@@ -50,8 +52,10 @@ void main() {
 
   test('organize: đổi thứ tự, xoá trang, xoay và vẫn giữ chữ', () async {
     final input = await makePdf(3);
-    final out = await tools.organize(
-        input, const [PageEdit(2), PageEdit(0, 1)]); // bỏ trang 2
+    final out = await tools.organize(input, const [
+      PageEdit(2),
+      PageEdit(0, 1),
+    ]); // bỏ trang 2
     expect(await texts(out), ['P3', 'P1']);
     final doc = await rx.PdfDocument.openFile(out);
     expect(doc.pages[1].rotation, rx.PdfPageRotation.clockwise90);
@@ -74,14 +78,17 @@ void main() {
     expect(text, contains('P2'));
   });
 
-  test('stamp: số trang tạo PDF cùng số trang; thiếu tuỳ chọn thì lỗi', () async {
-    final input = await makePdf(2);
-    final out = await tools.stamp(input, pageNumbers: true);
-    final doc = await rx.PdfDocument.openFile(out);
-    expect(doc.pages.length, 2);
-    await doc.dispose();
-    expect(() => tools.stamp(input), throwsA(isA<Exception>()));
-  });
+  test(
+    'stamp: số trang tạo PDF cùng số trang; thiếu tuỳ chọn thì lỗi',
+    () async {
+      final input = await makePdf(2);
+      final out = await tools.stamp(input, pageNumbers: true);
+      final doc = await rx.PdfDocument.openFile(out);
+      expect(doc.pages.length, 2);
+      await doc.dispose();
+      expect(() => tools.stamp(input), throwsA(isA<Exception>()));
+    },
+  );
 
   group('applyAdjustment', () {
     img.Image gray(int v) {
@@ -100,10 +107,14 @@ void main() {
     });
 
     test('tương phản làm sáng càng sáng, tối càng tối', () {
-      expect(applyAdjustment(gray(200), contrast: 1.5).getPixel(0, 0).r,
-          greaterThan(200));
-      expect(applyAdjustment(gray(50), contrast: 1.5).getPixel(0, 0).r,
-          lessThan(50));
+      expect(
+        applyAdjustment(gray(200), contrast: 1.5).getPixel(0, 0).r,
+        greaterThan(200),
+      );
+      expect(
+        applyAdjustment(gray(50), contrast: 1.5).getPixel(0, 0).r,
+        lessThan(50),
+      );
     });
   });
 
@@ -115,6 +126,9 @@ void main() {
       expect(out.getPixel(10, 10).r, greaterThan(230), reason: f.name);
     }
     // Không dùng Uint8List thừa: đảm bảo kiểu ảnh giữ 3 kênh 8-bit.
-    expect(applyScanFilter(im, ScanFilter.magic).toUint8List(), isA<Uint8List>());
+    expect(
+      applyScanFilter(im, ScanFilter.magic).toUint8List(),
+      isA<Uint8List>(),
+    );
   });
 }

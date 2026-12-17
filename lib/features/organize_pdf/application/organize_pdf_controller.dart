@@ -38,20 +38,20 @@ class OrganizeState {
     String? error,
     bool clearError = false,
     bool clearOutput = false,
-  }) =>
-      OrganizeState(
-        file: file ?? this.file,
-        document: document ?? this.document,
-        pages: pages ?? this.pages,
-        status: status ?? this.status,
-        outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => OrganizeState(
+    file: file ?? this.file,
+    document: document ?? this.document,
+    pages: pages ?? this.pages,
+    status: status ?? this.status,
+    outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 final organizePdfControllerProvider =
     NotifierProvider.autoDispose<OrganizePdfController, OrganizeState>(
-        OrganizePdfController.new);
+      OrganizePdfController.new,
+    );
 
 class OrganizePdfController extends Notifier<OrganizeState> {
   final PdfPickerService _picker = PdfPickerService();
@@ -72,26 +72,31 @@ class OrganizePdfController extends Notifier<OrganizeState> {
     try {
       final doc = await rx.PdfDocument.openFile(picked.path);
       final old = state.document;
-      state = OrganizeState(file: picked, document: doc, pages: [
-        for (var i = 0; i < doc.pages.length; i++) PageEdit(i)
-      ]);
+      state = OrganizeState(
+        file: picked,
+        document: doc,
+        pages: [for (var i = 0; i < doc.pages.length; i++) PageEdit(i)],
+      );
       await old?.dispose();
     } on rx.PdfPasswordException {
       state = state.copyWith(
-          status: OrganizeStatus.idle,
-          error: '${picked.name}: ${const PdfPasswordException(null).message}');
+        status: OrganizeStatus.idle,
+        error: '${picked.name}: ${const PdfPasswordException(null).message}',
+      );
     } catch (_) {
       state = state.copyWith(
-          status: OrganizeStatus.idle,
-          error: '${picked.name}: ${const PdfCorruptedException(null).message}');
+        status: OrganizeStatus.idle,
+        error: '${picked.name}: ${const PdfCorruptedException(null).message}',
+      );
     }
   }
 
   void _setPages(List<PageEdit> pages) => state = state.copyWith(
-      pages: pages,
-      status: OrganizeStatus.idle,
-      clearOutput: true,
-      clearError: true);
+    pages: pages,
+    status: OrganizeStatus.idle,
+    clearOutput: true,
+    clearError: true,
+  );
 
   void rotate(int index) {
     final list = [...state.pages];
@@ -124,7 +129,10 @@ class OrganizePdfController extends Notifier<OrganizeState> {
     }
 
     state = state.copyWith(
-        status: OrganizeStatus.saving, clearError: true, clearOutput: true);
+      status: OrganizeStatus.saving,
+      clearError: true,
+      clearOutput: true,
+    );
     try {
       final out = await ref
           .read(pdfToolsServiceProvider)
@@ -135,7 +143,9 @@ class OrganizePdfController extends Notifier<OrganizeState> {
       state = state.copyWith(status: OrganizeStatus.idle, error: e.message);
     } catch (_) {
       state = state.copyWith(
-          status: OrganizeStatus.idle, error: 'Đã xảy ra lỗi khi lưu file');
+        status: OrganizeStatus.idle,
+        error: 'Đã xảy ra lỗi khi lưu file',
+      );
     }
   }
 }

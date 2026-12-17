@@ -40,21 +40,21 @@ class CompressState {
     String? error,
     bool clearError = false,
     bool clearResult = false,
-  }) =>
-      CompressState(
-        file: file ?? this.file,
-        level: level ?? this.level,
-        status: status ?? this.status,
-        currentPage: currentPage ?? this.currentPage,
-        totalPages: totalPages ?? this.totalPages,
-        result: clearResult ? null : (result ?? this.result),
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => CompressState(
+    file: file ?? this.file,
+    level: level ?? this.level,
+    status: status ?? this.status,
+    currentPage: currentPage ?? this.currentPage,
+    totalPages: totalPages ?? this.totalPages,
+    result: clearResult ? null : (result ?? this.result),
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 final compressPdfControllerProvider =
     NotifierProvider.autoDispose<CompressPdfController, CompressState>(
-        CompressPdfController.new);
+      CompressPdfController.new,
+    );
 
 class CompressPdfController extends Notifier<CompressState> {
   final PdfPickerService _picker = PdfPickerService();
@@ -72,10 +72,15 @@ class CompressPdfController extends Notifier<CompressState> {
   }
 
   void setLevel(CompressionLevel level) => state = state.copyWith(
-      level: level, status: CompressStatus.idle, clearResult: true,
-      clearError: true);
+    level: level,
+    status: CompressStatus.idle,
+    clearResult: true,
+    clearError: true,
+  );
 
-  Future<void> compress({required Future<bool> Function() requestUnlock}) async {
+  Future<void> compress({
+    required Future<bool> Function() requestUnlock,
+  }) async {
     final file = state.file;
     if (file == null || state.status == CompressStatus.compressing) return;
 
@@ -88,26 +93,30 @@ class CompressPdfController extends Notifier<CompressState> {
     }
 
     state = state.copyWith(
-        status: CompressStatus.compressing,
-        currentPage: 0,
-        totalPages: 0,
-        clearError: true,
-        clearResult: true);
+      status: CompressStatus.compressing,
+      currentPage: 0,
+      totalPages: 0,
+      clearError: true,
+      clearResult: true,
+    );
     try {
-      final result =
-          await ref.read(pdfCompressServiceProvider).compress(
-                file.path,
-                state.level,
-                onProgress: (cur, total) =>
-                    state = state.copyWith(currentPage: cur, totalPages: total),
-              );
+      final result = await ref
+          .read(pdfCompressServiceProvider)
+          .compress(
+            file.path,
+            state.level,
+            onProgress: (cur, total) =>
+                state = state.copyWith(currentPage: cur, totalPages: total),
+          );
       await unlock.commitUsage(decision);
       state = state.copyWith(status: CompressStatus.success, result: result);
     } on AppException catch (e) {
       state = state.copyWith(status: CompressStatus.idle, error: e.message);
     } catch (_) {
       state = state.copyWith(
-          status: CompressStatus.idle, error: 'Đã xảy ra lỗi khi nén file');
+        status: CompressStatus.idle,
+        error: 'Đã xảy ra lỗi khi nén file',
+      );
     }
   }
 }

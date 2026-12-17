@@ -1,6 +1,6 @@
 # ARCHITECTURE – Ứng dụng PDF Offline (Flutter: Android, iOS, Windows, macOS)
 
-> Trạng thái: đã triển khai: Quét tài liệu (lọc, chỉnh sáng/tương phản, OCR, xuất PDF/JPG), Ghép PDF, Tách trang, Sắp xếp trang, Nén PDF, Công cụ PDF (PDF→ảnh, PDF→văn bản, watermark, số trang), Ghép CCCD vào A4.
+> Trạng thái: đã triển khai: Quét tài liệu (lọc, chỉnh sáng/tương phản, căn 4 góc phối cảnh, bút xoá, watermark, OCR, PDF tìm kiếm được, xuất PDF A4/theo ảnh/JPG), Ghép PDF, Tách trang, Sắp xếp trang, Nén PDF, Công cụ PDF (PDF→ảnh, PDF→văn bản, watermark, số trang), Ghép CCCD vào A4 (camera khung chuẩn + watermark).
 > Giai đoạn hiện tại: **dùng thử, mở toàn bộ tính năng** (`AppConstants.fullAccessTrial = true`) – xem mục 7.
 > Quy ước: feature-first + tách lớp `presentation / application / data`. State: **Riverpod**.
 
@@ -20,6 +20,7 @@
 | Xử lý ảnh (nén) | `image` | MIT | Chạy trong Isolate |
 | Quét tài liệu | `cunning_document_scanner` | MIT | ML Kit / VisionKit: tự nhận cạnh giấy, nhiều trang (di động) |
 | OCR | `google_mlkit_text_recognition` | MIT | Chạy trên máy, chỉ Android/iOS; model Latin (có dấu tiếng Việt, độ chính xác tuỳ ảnh) |
+| Camera tuỳ biến | `camera` | BSD-3 | Màn hình chụp thẻ có khung 85.6:53.98 (chỉ di động) |
 
 **Tránh:** `syncfusion_flutter_pdf` (license thương mại, Community License có điều kiện doanh thu).
 
@@ -27,7 +28,7 @@
 - Ghép/Tách PDF: `pdfrx` (PDFium) tạo PDF mới từ các trang của file gốc rồi lưu (`core/utils/pdf_page_assembler.dart`). Cùng một code cho cả 4 nền tảng, giữ nguyên chữ chọn được. Không còn code native riêng.
 - Nén PDF: render từng trang -> JPEG (`image`, chạy trong isolate) -> dựng lại bằng `pdf`. Trang thành ảnh nên MẤT chữ chọn được.
 - Quảng cáo AdMob chỉ có trên Android/iOS. Windows/macOS không có quảng cáo và dùng tự do (`PlatformSupport.supportsAds`).
-- Ghép CCCD: di động có camera + màn hình cắt (`image_cropper`); desktop chọn file ảnh và tự cắt giữa theo tỷ lệ thẻ.
+- Ghép CCCD: di động chụp bằng màn hình camera riêng có khung chuẩn thẻ (`camera`, cắt đúng khung); vẫn chọn từ thư viện + `image_cropper`. Desktop chọn file ảnh và tự cắt giữa theo tỷ lệ thẻ.
 - File kết quả lưu trong thư mục riêng của app; Mở/Chia sẻ để lưu ra ngoài (không xin MANAGE_EXTERNAL_STORAGE).
 - Build Windows/test cần đường dẫn dự án KHÔNG chứa dấu cách; build iOS/macOS cần máy Mac hoặc CI.
 
@@ -162,6 +163,39 @@ services/secure_cleanup_service.dart         # Xoá file tạm mỗi lần mở 
 `.github/workflows/release.yml`: push tag `v*` -> `analyze` + `test` -> build APK (split ABI) + zip Windows -> đính vào Release.
 iOS/macOS chưa có trong CI (cần runner macOS + chứng chỉ Apple).
 
+### Mô-đun quét nâng cao (đã làm)
+```
+features/scan_document/data/
+├── scan_image_processor.dart   # Bộ lọc, sáng/tương phản, dựng PDF (A4 / theo ảnh, lớp chữ OCR vô hình)
+├── scan_eraser.dart            # Bút xoá: mặt nạ nét -> ô 128px -> lấp bằng màu giấy lân cận (ảnh tích phân)
+├── perspective_warp.dart       # Nắn 4 góc thành chữ nhật (homography Heckbert + song tuyến tính)
+├── ocr_service.dart            # ML Kit: văn bản + dòng chữ kèm toạ độ chuẩn hoá
+└── document_scan_service.dart  # Điều phối, chạy nặng trong isolate
+features/id_card_pdf/data/id_card_frame_cropper.dart  # Khung thẻ -> vùng cắt trong ảnh chụp
+core/utils/watermark.dart      # WatermarkOptions + vẽ vào PDF (WatermarkStamp) + đóng lên ảnh (WatermarkRaster)
+assets/fonts/NotoSans-Regular.ttf  # Font Unicode (OFL) cho lớp chữ OCR vô hình trong PDF
+```
+- Bút xoá và căn 4 góc ghi đè ảnh gốc của trang (đặt lại góc xoay về 0); hoàn tác chỉ có trong phiên chỉnh.
+- Watermark của màn quét đóng lên pixel khi xuất (PDF và JPG); cỡ chữ tính theo cạnh ngắn ảnh ≙ 595pt (A4). PDF tìm kiếm được cũng mang dấu.
+- PDF tìm kiếm được: chữ vô hình co giãn vừa khung dòng của ML Kit, nên bôi đen khớp theo dòng.
+
+### Ký tên điện tử (đã làm)
+```
+features/signature/
+├── data/signature_ink.dart            # Nét vẽ -> mẫu mượt (độ dày theo tốc độ, Chaikin), xuất PNG trong suốt, tự cắt sát viền
+├── data/signature_repository.dart     # Thư viện chữ ký (PNG) trong bộ nhớ riêng: lưu nhiều, liệt kê, xoá
+└── presentation/
+    ├── signature_pad_screen.dart      # CustomPainter: màu mực (đen, xanh bút bi #0033CC, đỏ), độ dày, hoàn tác, xoá
+    ├── signature_library_screen.dart  # Chọn / xoá chữ ký đã lưu
+    ├── signature_overlay.dart         # Lớp phủ kéo, chụm/xoay 2 ngón, núm đổi cỡ, nút X
+    └── signature_place_screen.dart    # Đặt chữ ký lên 1 trang, trả vị trí chuẩn hoá
+core/utils/signature_placement.dart   # Toạ độ chuẩn hoá 0..1 <-> pixel, gộp chữ ký lên ảnh (stampSignatures)
+```
+- Vị trí lưu dạng chuẩn hoá (tâm, bề rộng / bề rộng trang, góc xoay) nên không lệch khi đổi độ phân giải xuất.
+- Màn quét: chữ ký gộp lên pixel trong `processScanImage` (sau lọc và watermark) cho PDF, PDF tìm kiếm được và JPG. Xoay, cắt, căn 4 góc sẽ xoá chữ ký đã đặt của trang đó (vì đổi khung); bút xoá thì giữ.
+- Công cụ PDF: chọn trang -> đặt chữ ký -> lưu PDF mới. Trang được render lại thành ảnh nên mất chữ chọn được (giống watermark). Góc xoay: màn hình theo chiều kim đồng hồ, PDF ngược lại nên đảo dấu.
+- Chữ ký chỉ là hình ảnh, không phải chữ ký số có chứng thư.
+
 ### Chưa làm (ứng viên cho bước sau)
-Khoá app bằng sinh trắc học, đặt mật khẩu cho PDF (gói `pdf` chưa có cài đặt mã hoá; cần thư viện khác), chữ ký tay lên PDF,
-PDF tìm kiếm được sau OCR, camera tuỳ biến (đèn flash/lưới/hẹn giờ) thay cho màn hình của ML Kit.
+Khoá app bằng sinh trắc học, đặt mật khẩu cho PDF (gói `pdf` chưa có cài đặt mã hoá; cần thư viện khác), hoàn tác sau khi đã áp bút xoá/căn góc, tự phát hiện 4 góc trong app (hiện dựa vào máy quét ML Kit), OCR toàn bộ nhiều trang thành 1 file `.txt`,
+watermark cho PDF Công cụ PDF dùng chung bảng chỉnh mới (hiện chỉ có chữ), kiểm thử camera/ML Kit trên máy thật.

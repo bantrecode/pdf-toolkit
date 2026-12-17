@@ -27,12 +27,10 @@ abstract final class PdfPageAssembler {
 
   /// Tạo file [outputPath] từ danh sách (nguồn, chỉ số trang). Trang được
   /// lấy đúng thứ tự [pick] trả về. Các nguồn phải còn mở khi gọi hàm này.
-  static Future<void> write(
-    String outputPath,
-    List<rx.PdfPage> pages,
-  ) async {
+  static Future<void> write(String outputPath, List<rx.PdfPage> pages) async {
     final out = await rx.PdfDocument.createNew(
-        sourceName: outputPath.split(RegExp(r'[\\/]')).last);
+      sourceName: outputPath.split(RegExp(r'[\\/]')).last,
+    );
     try {
       out.pages = pages;
       final bytes = await out.encodePdf();

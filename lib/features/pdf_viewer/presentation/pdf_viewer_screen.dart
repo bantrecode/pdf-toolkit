@@ -4,7 +4,11 @@ import 'package:share_plus/share_plus.dart';
 
 /// Xem trước một file PDF cục bộ.
 class PdfViewerScreen extends StatelessWidget {
-  const PdfViewerScreen({super.key, required this.path, this.title = 'Xem trước'});
+  const PdfViewerScreen({
+    super.key,
+    required this.path,
+    this.title = 'Xem trước',
+  });
 
   final String path;
   final String title;

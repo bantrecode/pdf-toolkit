@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 /// File kết quả trong thư mục riêng của app KHÔNG bị đụng tới.
 class SecureCleanupService {
   SecureCleanupService({Future<Directory> Function()? tempDir})
-      : _tempDir = tempDir ?? getTemporaryDirectory;
+    : _tempDir = tempDir ?? getTemporaryDirectory;
 
   final Future<Directory> Function() _tempDir;
 

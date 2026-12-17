@@ -27,7 +27,8 @@ class _SplitPdfScreenState extends ConsumerState<SplitPdfScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(splitPdfControllerProvider);
     final controller = ref.read(splitPdfControllerProvider.notifier);
-    final busy = state.status == SplitStatus.loading ||
+    final busy =
+        state.status == SplitStatus.loading ||
         state.status == SplitStatus.splitting;
     final doc = state.document;
 
@@ -37,12 +38,17 @@ class _SplitPdfScreenState extends ConsumerState<SplitPdfScreen> {
         children: [
           ListTile(
             leading: const Icon(Icons.picture_as_pdf),
-            title: Text(state.file?.name ?? 'Chưa chọn file',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(
+              state.file?.name ?? 'Chưa chọn file',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             subtitle: state.file == null
                 ? null
-                : Text('${state.pageCount} trang · '
-                    '${FileUtils.formatSize(state.file!.size)}'),
+                : Text(
+                    '${state.pageCount} trang · '
+                    '${FileUtils.formatSize(state.file!.size)}',
+                  ),
             trailing: OutlinedButton(
               onPressed: busy ? null : controller.pickFile,
               child: Text(state.file == null ? 'Chọn file' : 'Đổi file'),
@@ -71,11 +77,13 @@ class _SplitPdfScreenState extends ConsumerState<SplitPdfScreen> {
                         controller.applyRange(_rangeController.text),
                   ),
                   TextButton(
-                      onPressed: controller.selectAll,
-                      child: const Text('Tất cả')),
+                    onPressed: controller.selectAll,
+                    child: const Text('Tất cả'),
+                  ),
                   TextButton(
-                      onPressed: controller.clearSelection,
-                      child: const Text('Bỏ chọn')),
+                    onPressed: controller.clearSelection,
+                    child: const Text('Bỏ chọn'),
+                  ),
                 ],
               ),
             ),
@@ -99,12 +107,15 @@ class _SplitPdfScreenState extends ConsumerState<SplitPdfScreen> {
             ),
           ] else
             const Expanded(
-                child: Center(child: Text('Chọn một file PDF để bắt đầu'))),
+              child: Center(child: Text('Chọn một file PDF để bắt đầu')),
+            ),
           if (state.error != null)
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Text(state.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              child: Text(
+                state.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           if (state.status == SplitStatus.success && state.outputPath != null)
             ResultBar(path: state.outputPath!, title: 'Tách thành công'),
@@ -115,13 +126,15 @@ class _SplitPdfScreenState extends ConsumerState<SplitPdfScreen> {
               child: FilledButton(
                 onPressed: state.selected.isNotEmpty && !busy
                     ? () => controller.split(
-                        requestUnlock: () => showUnlockDialog(context))
+                        requestUnlock: () => showUnlockDialog(context),
+                      )
                     : null,
                 child: state.status == SplitStatus.splitting
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2))
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
                     : Text('Tách ${state.selected.length} trang đã chọn'),
               ),
             ),
@@ -156,8 +169,9 @@ class _PageTile extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(
-                  color: selected ? color : Colors.black12,
-                  width: selected ? 3 : 1),
+                color: selected ? color : Colors.black12,
+                width: selected ? 3 : 1,
+              ),
               borderRadius: BorderRadius.circular(6),
               color: Colors.white,
             ),
@@ -172,10 +186,13 @@ class _PageTile extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(8)),
-              child: Text('${index + 1}',
-                  style: const TextStyle(color: Colors.white, fontSize: 12)),
+                color: Colors.black54,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                '${index + 1}',
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
             ),
           ),
           if (selected)

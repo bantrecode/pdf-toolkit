@@ -59,7 +59,9 @@ class HomeScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.build_outlined),
             title: const Text('Công cụ PDF'),
-            subtitle: const Text('PDF → ảnh, PDF → văn bản, watermark, số trang'),
+            subtitle: const Text(
+              'PDF → ảnh, PDF → văn bản, watermark, số trang',
+            ),
             onTap: () => open(const PdfToolsScreen()),
           ),
         ],

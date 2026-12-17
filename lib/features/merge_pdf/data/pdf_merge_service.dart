@@ -9,7 +9,7 @@ import '../../../core/utils/pdf_page_assembler.dart';
 /// Chạy được trên Android, iOS, Windows, macOS. Không phụ thuộc UI/quảng cáo.
 class PdfMergeService {
   PdfMergeService({Future<String> Function()? outputDir})
-      : _outputDir = outputDir ?? _defaultOutputDir;
+    : _outputDir = outputDir ?? _defaultOutputDir;
 
   final Future<String> Function() _outputDir;
 
@@ -24,15 +24,18 @@ class PdfMergeService {
     if (filePaths.length < 2) {
       throw const PdfProcessException('Cần ít nhất 2 file để ghép');
     }
-    final outPath =
-        p.join(await _outputDir(), FileUtils.timestampedName('merged'));
+    final outPath = p.join(
+      await _outputDir(),
+      FileUtils.timestampedName('merged'),
+    );
     final sources = <rx.PdfDocument>[];
     try {
       for (var i = 0; i < filePaths.length; i++) {
         sources.add(await PdfPageAssembler.open(filePaths[i], i));
       }
-      await PdfPageAssembler.write(
-          outPath, [for (final d in sources) ...d.pages]);
+      await PdfPageAssembler.write(outPath, [
+        for (final d in sources) ...d.pages,
+      ]);
       return outPath;
     } on AppException {
       rethrow;

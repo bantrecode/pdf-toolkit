@@ -78,7 +78,8 @@ extension UnlockGate on UnlockController {
     if (decision == AccessDecision.needsInternet) {
       return (
         decision: null,
-        error: 'Bạn đã dùng hết lượt miễn phí và lượt offline tháng này. '
+        error:
+            'Bạn đã dùng hết lượt miễn phí và lượt offline tháng này. '
             'Vui lòng kết nối mạng để xem quảng cáo mở khóa.',
       );
     }

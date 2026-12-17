@@ -12,10 +12,16 @@ class CompressPdfScreen extends ConsumerWidget {
 
   static const _options = <(CompressionLevel, String, String)>[
     (CompressionLevel.low, 'Nén nhẹ (Giữ nét)', 'Chất lượng cao, giảm ít'),
-    (CompressionLevel.medium, 'Nén tiêu chuẩn (Khuyên dùng)',
-        'Cân bằng giữa nét và dung lượng'),
-    (CompressionLevel.high, 'Nén tối đa (Dung lượng nhỏ nhất)',
-        'Giảm nhiều nhất, ảnh mờ hơn'),
+    (
+      CompressionLevel.medium,
+      'Nén tiêu chuẩn (Khuyên dùng)',
+      'Cân bằng giữa nét và dung lượng',
+    ),
+    (
+      CompressionLevel.high,
+      'Nén tối đa (Dung lượng nhỏ nhất)',
+      'Giảm nhiều nhất, ảnh mờ hơn',
+    ),
   ];
 
   @override
@@ -32,8 +38,11 @@ class CompressPdfScreen extends ConsumerWidget {
         children: [
           ListTile(
             leading: const Icon(Icons.picture_as_pdf),
-            title: Text(state.file?.name ?? 'Chưa chọn file',
-                maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(
+              state.file?.name ?? 'Chưa chọn file',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             subtitle: state.file == null
                 ? null
                 : Text(FileUtils.formatSize(state.file!.size)),
@@ -73,16 +82,20 @@ class CompressPdfScreen extends ConsumerWidget {
             LinearProgressIndicator(value: state.progress),
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(state.totalPages == 0
-                  ? 'Đang chuẩn bị...'
-                  : 'Đang xử lý trang ${state.currentPage + 1 > state.totalPages ? state.totalPages : state.currentPage + 1}/${state.totalPages}'),
+              child: Text(
+                state.totalPages == 0
+                    ? 'Đang chuẩn bị...'
+                    : 'Đang xử lý trang ${state.currentPage + 1 > state.totalPages ? state.totalPages : state.currentPage + 1}/${state.totalPages}',
+              ),
             ),
           ],
           if (state.error != null)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(state.error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              child: Text(
+                state.error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ),
           if (result != null) ...[
             Card(
@@ -100,9 +113,10 @@ class CompressPdfScreen extends ConsumerWidget {
                       result.isSmaller
                           ? 'Giảm ${result.reducedPercent.round()}%'
                           : 'File không nhỏ đi so với bản gốc, '
-                              'bạn nên giữ file gốc hoặc thử mức nén mạnh hơn.',
+                                'bạn nên giữ file gốc hoặc thử mức nén mạnh hơn.',
                       style: TextStyle(
-                          color: result.isSmaller ? Colors.green : Colors.orange),
+                        color: result.isSmaller ? Colors.green : Colors.orange,
+                      ),
                     ),
                   ],
                 ),
@@ -117,7 +131,8 @@ class CompressPdfScreen extends ConsumerWidget {
         child: FilledButton(
           onPressed: state.file != null && !busy
               ? () => controller.compress(
-                  requestUnlock: () => showUnlockDialog(context))
+                  requestUnlock: () => showUnlockDialog(context),
+                )
               : null,
           child: const Text('Bắt đầu nén'),
         ),

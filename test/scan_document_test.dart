@@ -30,8 +30,9 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            const MethodChannel('plugins.flutter.io/path_provider'),
-            (call) async => Directory.systemTemp.path);
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (call) async => Directory.systemTemp.path,
+        );
     await rx.pdfrxFlutterInitialize();
   });
   setUp(() => tmp = Directory.systemTemp.createTempSync('scan_test'));
@@ -54,14 +55,16 @@ void main() {
   test('xoay 1/4 vòng đổi chiều ảnh', () {
     final input = File('${tmp.path}/in.jpg')
       ..writeAsBytesSync(img.encodeJpg(_shadowedPage()));
-    processScanImage(ScanProcessRequest(
-      inputPath: input.path,
-      outputPath: '${tmp.path}/out.jpg',
-      filterIndex: ScanFilter.original.index,
-      quarterTurns: 1,
-      maxSide: 1000,
-      quality: 80,
-    ));
+    processScanImage(
+      ScanProcessRequest(
+        inputPath: input.path,
+        outputPath: '${tmp.path}/out.jpg',
+        filterIndex: ScanFilter.original.index,
+        quarterTurns: 1,
+        maxSide: 1000,
+        quality: 80,
+      ),
+    );
     final out = img.decodeJpg(File('${tmp.path}/out.jpg').readAsBytesSync())!;
     expect(out.width, 300);
     expect(out.height, 400);
@@ -73,8 +76,9 @@ void main() {
     final b = File('${tmp.path}/b.jpg')
       ..writeAsBytesSync(img.encodeJpg(_shadowedPage()));
     final service = DocumentScanService(
-        workDir: Directory('${tmp.path}/work'),
-        outputDir: Directory('${tmp.path}/out'));
+      workDir: Directory('${tmp.path}/work'),
+      outputDir: Directory('${tmp.path}/out'),
+    );
     final path = await service.exportPdf([
       ScanPageSpec(a.path, ScanFilter.enhanced, 0),
       ScanPageSpec(b.path, ScanFilter.blackWhite, 1),

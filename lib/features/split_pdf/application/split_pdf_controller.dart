@@ -37,20 +37,20 @@ class SplitState {
     String? error,
     bool clearError = false,
     bool clearOutput = false,
-  }) =>
-      SplitState(
-        file: file ?? this.file,
-        document: document ?? this.document,
-        selected: selected ?? this.selected,
-        status: status ?? this.status,
-        outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => SplitState(
+    file: file ?? this.file,
+    document: document ?? this.document,
+    selected: selected ?? this.selected,
+    status: status ?? this.status,
+    outputPath: clearOutput ? null : (outputPath ?? this.outputPath),
+    error: clearError ? null : (error ?? this.error),
+  );
 }
 
 final splitPdfControllerProvider =
     NotifierProvider.autoDispose<SplitPdfController, SplitState>(
-        SplitPdfController.new);
+      SplitPdfController.new,
+    );
 
 class SplitPdfController extends Notifier<SplitState> {
   final PdfPickerService _picker = PdfPickerService();
@@ -75,36 +75,50 @@ class SplitPdfController extends Notifier<SplitState> {
       await old?.dispose();
     } on rx.PdfPasswordException {
       state = state.copyWith(
-          status: SplitStatus.idle,
-          error: '${picked.name}: ${const PdfPasswordException(null).message}');
+        status: SplitStatus.idle,
+        error: '${picked.name}: ${const PdfPasswordException(null).message}',
+      );
     } catch (_) {
       state = state.copyWith(
-          status: SplitStatus.idle,
-          error: '${picked.name}: ${const PdfCorruptedException(null).message}');
+        status: SplitStatus.idle,
+        error: '${picked.name}: ${const PdfCorruptedException(null).message}',
+      );
     }
   }
 
   void toggle(int index) {
     final next = {...state.selected};
     if (!next.remove(index)) next.add(index);
-    state = state.copyWith(selected: next, clearError: true, clearOutput: true,
-        status: SplitStatus.idle);
+    state = state.copyWith(
+      selected: next,
+      clearError: true,
+      clearOutput: true,
+      status: SplitStatus.idle,
+    );
   }
 
   void selectAll() => state = state.copyWith(
-      selected: {for (var i = 0; i < state.pageCount; i++) i},
-      clearOutput: true, status: SplitStatus.idle);
+    selected: {for (var i = 0; i < state.pageCount; i++) i},
+    clearOutput: true,
+    status: SplitStatus.idle,
+  );
 
   void clearSelection() => state = state.copyWith(
-      selected: const {}, clearOutput: true, status: SplitStatus.idle);
+    selected: const {},
+    clearOutput: true,
+    status: SplitStatus.idle,
+  );
 
   /// Chọn nhanh theo chuỗi như "1-3, 5". Trả về `false` nếu sai cú pháp.
   bool applyRange(String text) {
     try {
       final idx = PdfSplitService.parsePageRanges(text, state.pageCount);
       state = state.copyWith(
-          selected: idx.toSet(), clearError: true, clearOutput: true,
-          status: SplitStatus.idle);
+        selected: idx.toSet(),
+        clearError: true,
+        clearOutput: true,
+        status: SplitStatus.idle,
+      );
       return true;
     } on FormatException catch (e) {
       state = state.copyWith(error: e.message);
@@ -126,17 +140,24 @@ class SplitPdfController extends Notifier<SplitState> {
     }
 
     state = state.copyWith(
-        status: SplitStatus.splitting, clearError: true, clearOutput: true);
+      status: SplitStatus.splitting,
+      clearError: true,
+      clearOutput: true,
+    );
     try {
       final pages = state.selected.toList()..sort();
-      final out = await ref.read(pdfSplitServiceProvider).split(file.path, pages);
+      final out = await ref
+          .read(pdfSplitServiceProvider)
+          .split(file.path, pages);
       await unlock.commitUsage(decision);
       state = state.copyWith(status: SplitStatus.success, outputPath: out);
     } on AppException catch (e) {
       state = state.copyWith(status: SplitStatus.idle, error: e.message);
     } catch (_) {
       state = state.copyWith(
-          status: SplitStatus.idle, error: 'Đã xảy ra lỗi khi tách file');
+        status: SplitStatus.idle,
+        error: 'Đã xảy ra lỗi khi tách file',
+      );
     }
   }
 }
