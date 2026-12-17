@@ -25,14 +25,21 @@ enum AccessDecision {
 /// Điều phối: kiểm quyền -> lượt miễn phí / offline grace / xem quảng cáo.
 /// Không dựng widget.
 class UnlockController {
-  UnlockController(this._unlock, this._ads, this._connectivity);
+  UnlockController(
+    this._unlock,
+    this._ads,
+    this._connectivity, {
+    bool Function()? fullAccess,
+  }) : _fullAccess = fullAccess ?? (() => AppConstants.fullAccessTrial);
+
+  final bool Function() _fullAccess;
 
   final UnlockManagerService _unlock;
   final AdService _ads;
   final ConnectivityService _connectivity;
 
   Future<AccessDecision> checkAccess() async {
-    if (AppConstants.fullAccessTrial) return AccessDecision.unlocked;
+    if (_fullAccess()) return AccessDecision.unlocked;
     // Desktop (Windows/macOS) không có quảng cáo: dùng tự do.
     if (!PlatformSupport.supportsAds) return AccessDecision.unlocked;
     if (_unlock.canAccessFeature()) return AccessDecision.unlocked;

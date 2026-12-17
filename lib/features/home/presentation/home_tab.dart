@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/tool_grid_item.dart';
 import '../../../providers/providers.dart';
 import '../application/recent_files_provider.dart';
 import 'recent_file_tile.dart';
+import '../../remote_config/application/remote_config_provider.dart';
+import '../../remote_config/presentation/remote_widgets.dart';
+import '../../app_update/presentation/update_sheet.dart';
+import '../application/tools_provider.dart';
 import 'tools_catalog.dart';
 
 /// Tab "Trang chủ": lời chào, 2 hành động chính, công cụ nhanh, tài liệu gần đây.
@@ -36,9 +39,16 @@ class HomeTab extends ConsumerWidget {
                 ),
               ),
               const _AccessBadge(),
+              IconButton(
+                tooltip: 'Kiểm tra cập nhật',
+                icon: const Icon(LucideIcons.refreshCw, size: 18),
+                onPressed: () => runUpdateCheck(context, ref, manual: true),
+              ),
             ],
           ),
           const SizedBox(height: 18),
+          const MaintenanceCard(),
+          const HomeBanner(),
           SizedBox(
             height: 150,
             child: Row(
@@ -76,11 +86,12 @@ class HomeTab extends ConsumerWidget {
             crossAxisSpacing: 8,
             childAspectRatio: 0.78,
             children: [
-              for (final t in quickTools)
+              for (final t in ref.watch(quickToolsProvider))
                 ToolGridItem(
                   icon: t.icon,
                   label: t.label,
                   colors: t.colors,
+                  badge: t.badge,
                   onTap: () => t.open(context),
                 ),
             ],
@@ -222,7 +233,7 @@ class _AccessBadge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final String label;
     final IconData icon;
-    if (AppConstants.fullAccessTrial) {
+    if (ref.watch(fullAccessProvider)) {
       label = 'Dùng thử đầy đủ';
       icon = LucideIcons.sparkles;
     } else {

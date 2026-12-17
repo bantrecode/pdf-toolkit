@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_toolkit/core/errors/app_exception.dart';
 import 'package:pdf_toolkit/core/theme/app_theme.dart';
@@ -12,6 +13,18 @@ import 'package:pdf_toolkit/features/home/presentation/files_tab.dart';
 import 'package:pdf_toolkit/features/home/presentation/home_screen.dart';
 import 'package:pdf_toolkit/features/home/presentation/tools_catalog.dart';
 import 'package:pdf_toolkit/features/home/presentation/tools_tab.dart';
+import 'package:pdf_toolkit/features/remote_config/application/remote_config_provider.dart';
+import 'package:pdf_toolkit/providers/providers.dart';
+import 'package:pdf_toolkit/services/storage_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<List<Override>> _base() async {
+  SharedPreferences.setMockInitialValues({});
+  return [
+    storageServiceProvider.overrideWithValue(await StorageService.create()),
+    remoteConfigAutoRefreshProvider.overrideWithValue(false),
+  ];
+}
 
 void main() {
   homeSmoke();
@@ -88,9 +101,12 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: const Scaffold(body: ToolsTab()),
+      ProviderScope(
+        overrides: await _base(),
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: ToolsTab()),
+        ),
       ),
     );
     expect(t.takeException(), isNull);
@@ -103,6 +119,7 @@ void main() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
+          ...await _base(),
           recentFilesProvider.overrideWith((ref) async => <RecentFile>[]),
         ],
         child: MaterialApp(
@@ -126,6 +143,7 @@ void homeSmoke() {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
+          ...await _base(),
           recentFilesProvider.overrideWith((ref) async => <RecentFile>[]),
         ],
         child: MaterialApp(theme: AppTheme.light, home: const HomeScreen()),

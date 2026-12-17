@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../application/recent_files_provider.dart';
+import '../../app_update/application/app_update_provider.dart';
+import '../../app_update/presentation/update_sheet.dart';
 import 'files_tab.dart';
 import 'home_tab.dart';
 import 'tools_catalog.dart';
@@ -18,6 +20,17 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref.read(updateServiceProvider).cleanup();
+      if (!mounted) return;
+      await runUpdateCheck(context, ref);
+    });
+  }
 
   void _go(int i) {
     setState(() => _index = i);

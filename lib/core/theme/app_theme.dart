@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../features/remote_config/data/remote_config.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
 
@@ -10,13 +11,23 @@ abstract final class AppTheme {
   static const double radiusCard = 16;
   static const double radiusSheet = 24;
 
-  static ThemeData get light {
+  static ThemeData get light => forPreset(ThemePreset.standard);
+
+  /// Màu chủ đạo theo preset lễ hội (chọn từ xa).
+  static Color primaryOf(ThemePreset p) => switch (p) {
+    ThemePreset.standard => AppColors.primary,
+    ThemePreset.tet => const Color(0xFFC62828),
+    ThemePreset.christmas => const Color(0xFF15803D),
+  };
+
+  static ThemeData forPreset(ThemePreset preset) {
+    final primary = primaryOf(preset);
     final scheme =
         ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
+          seedColor: primary,
           brightness: Brightness.light,
         ).copyWith(
-          primary: AppColors.primary,
+          primary: primary,
           surface: AppColors.surface,
           onSurface: AppColors.textPrimary,
           onSurfaceVariant: AppColors.textSecondary,

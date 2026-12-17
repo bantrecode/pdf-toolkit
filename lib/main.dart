@@ -5,7 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'features/home/presentation/home_screen.dart';
-import 'core/constants/app_constants.dart';
+import 'features/remote_config/presentation/remote_widgets.dart';
+import 'features/remote_config/application/remote_config_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/platform_support.dart';
 import 'providers/providers.dart';
@@ -23,19 +24,25 @@ Future<void> main() async {
     overrides: [storageServiceProvider.overrideWithValue(storage)],
   );
   // Không chặn việc hiển thị UI: xin đồng ý + khởi tạo quảng cáo chạy nền.
-  if (PlatformSupport.supportsAds && !AppConstants.fullAccessTrial) {
+  if (PlatformSupport.supportsAds && !container.read(fullAccessProvider)) {
     unawaited(container.read(adServiceProvider).initialize());
   }
 
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        title: 'PDF Toolkit',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        home: const HomeScreen(),
-      ),
-    ),
-  );
+  runApp(UncontrolledProviderScope(container: container, child: const _App()));
+}
+
+class _App extends ConsumerWidget {
+  const _App();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final preset = ref.watch(remoteConfigProvider.select((c) => c.themePreset));
+    return MaterialApp(
+      title: 'PDF Toolkit',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.forPreset(preset),
+      home: const HomeScreen(),
+      builder: (context, child) => MaintenanceGate(child: child!),
+    );
+  }
 }

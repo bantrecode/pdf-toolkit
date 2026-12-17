@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/tool_grid_item.dart';
-import 'tools_catalog.dart';
+import '../application/tools_provider.dart';
 
 /// Tab "Công cụ": toàn bộ tính năng dạng lưới.
-class ToolsTab extends StatelessWidget {
+class ToolsTab extends ConsumerWidget {
   const ToolsTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SafeArea(
       child: CustomScrollView(
         slivers: [
@@ -29,11 +30,12 @@ class ToolsTab extends StatelessWidget {
               crossAxisSpacing: 10,
               childAspectRatio: 0.95,
               children: [
-                for (final t in allTools)
+                for (final t in ref.watch(allToolsProvider))
                   ToolGridItem(
                     icon: t.icon,
                     label: t.label,
                     colors: t.colors,
+                    badge: t.badge,
                     onTap: () => t.open(context),
                   ),
               ],

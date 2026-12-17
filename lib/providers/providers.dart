@@ -1,4 +1,5 @@
 import '../features/signature/data/signature_repository.dart';
+import '../features/remote_config/application/remote_config_provider.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,7 +29,10 @@ final connectivityServiceProvider = Provider<ConnectivityService>(
 );
 
 final unlockManagerProvider = Provider<UnlockManagerService>(
-  (ref) => UnlockManagerService(ref.watch(storageServiceProvider)),
+  (ref) => UnlockManagerService(
+    ref.watch(storageServiceProvider),
+    unlockDuration: () => ref.read(remoteConfigProvider).unlockDuration,
+  ),
 );
 
 final adServiceProvider = Provider<AdService>((ref) {
@@ -42,6 +46,7 @@ final unlockControllerProvider = Provider<UnlockController>(
     ref.watch(unlockManagerProvider),
     ref.watch(adServiceProvider),
     ref.watch(connectivityServiceProvider),
+    fullAccess: () => ref.read(fullAccessProvider),
   ),
 );
 

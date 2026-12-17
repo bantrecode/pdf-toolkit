@@ -235,6 +235,15 @@ features/scan_document/presentation/
 - PageView chỉ cho kéo/pan ảnh khi đã phóng to, để vuốt ngang vẫn đổi được trang.
 - Thumbnail bộ lọc tạo bằng `renderPreview(maxSide: 180)` mỗi lần mở bảng (6 ảnh nhỏ, chạy isolate).
 
+### Cấu hình từ xa & cập nhật (lộ trình OTA)
+- `features/remote_config`: `RemoteConfigService` tải `remote_config.json` (HTTPS, timeout 4s, ≥1 giờ/lần), cache trong SharedPreferences, rơi về mặc định khi lỗi. `remoteConfigProvider` đọc cache đồng bộ rồi tải ngầm. Điều khiển: `theme_preset`, banner, `trial_duration_hours`, `enable_ads` (ghi đè `fullAccessTrial` qua `fullAccessProvider`), thông báo bảo trì. Chi tiết trường: `docs/remote_config.md`.
+- Giao diện công cụ động: `features/home/application/tools_config.dart` (`resolveTools`) hợp nhất danh sách công cụ mặc định với khoá `tools`; icon/màu/route cố định trong `tools_catalog.dart`, JSON chỉ quyết định hiện-ẩn, thứ tự, tên, nhãn. Id lạ bị bỏ qua.
+- `features/app_update`: so sánh phiên bản (`app_version.dart`), lấy bản mới từ khoá `app_update` hoặc GitHub Releases API, chọn APK theo ABI, tải bằng Dio, **kiểm tra SHA-256 theo `SHA256SUMS-android.txt`** rồi mở trình cài đặt (`open_filex`, chỉ Android; nền tảng khác mở trang Releases). Chỉ tải từ host GitHub qua HTTPS. Plugin `open_filex` đã có FileProvider riêng nên không cần `file_paths.xml`; Manifest cần `REQUEST_INSTALL_PACKAGES`.
+- Khi đưa lên Google Play: đặt `app_update.enabled=false` trong cấu hình từ xa.
+
+### Vá lỗi không cần cài lại (Shorebird, tuỳ chọn)
+Dự án tương thích Shorebird (đã có quyền INTERNET). Tôi (người làm repo) tự chạy: `shorebird login`, `shorebird init` (sinh `shorebird.yaml`, thêm vào asset của pubspec), rồi phát hành bản đầu bằng `shorebird release android` thay cho `flutter build apk`. Sửa lỗi Dart sau đó: `shorebird patch android`. Phải phát hành APK mới (tag `v*` trên GitHub) khi đổi plugin native, quyền, Manifest, asset lớn hoặc nâng Flutter. Patch chỉ áp dụng cho đúng bản đã đăng ký bằng `shorebird release`.
+
 ### Chưa làm (ứng viên cho bước sau)
 Khoá app bằng sinh trắc học, đặt mật khẩu cho PDF (gói `pdf` chưa có cài đặt mã hoá; cần thư viện khác), hoàn tác sau khi đã áp bút xoá/căn góc, tự phát hiện 4 góc trong app (hiện dựa vào máy quét ML Kit), OCR toàn bộ nhiều trang thành 1 file `.txt`,
 kiểm thử camera/ML Kit trên máy thật.

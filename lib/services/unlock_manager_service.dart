@@ -6,8 +6,12 @@ import 'storage_service.dart';
 /// Thứ tự ưu tiên: còn hạn mở khóa 24h -> còn lượt miễn phí -> Offline Grace.
 /// Không biết gì về quảng cáo hay UI.
 class UnlockManagerService {
-  UnlockManagerService(this._storage, {DateTime Function()? clock})
-    : _clock = clock ?? DateTime.now {
+  UnlockManagerService(
+    this._storage, {
+    DateTime Function()? clock,
+    Duration Function()? unlockDuration,
+  }) : _clock = clock ?? DateTime.now,
+       _unlockDuration = unlockDuration ?? (() => AppConstants.unlockDuration) {
     // Người dùng mới: tặng sẵn lượt dùng thử.
     if (!_storage.containsKey(PrefsKeys.freeCredits)) {
       _storage.setInt(PrefsKeys.freeCredits, AppConstants.initialFreeCredits);
@@ -16,6 +20,7 @@ class UnlockManagerService {
 
   final StorageService _storage;
   final DateTime Function() _clock;
+  final Duration Function() _unlockDuration;
 
   /// Thời gian "hiệu lực" = max(giờ máy, mốc lớn nhất từng thấy).
   /// Nếu người dùng chỉnh đồng hồ lùi để kéo dài 24h thì không có tác dụng.
@@ -72,7 +77,7 @@ class UnlockManagerService {
 
   /// Mở khóa 24 giờ kể từ bây giờ (gọi sau khi người dùng xem xong quảng cáo).
   Future<void> unlockFor24Hours() async {
-    final expiry = _now.add(AppConstants.unlockDuration);
+    final expiry = _now.add(_unlockDuration());
     await _storage.setInt(
       PrefsKeys.unlockExpiryMs,
       expiry.millisecondsSinceEpoch,

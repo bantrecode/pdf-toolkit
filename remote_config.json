@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "theme_preset": "default",
+  "splash_banner_url": "",
+  "home_banner_url": "",
+  "home_banner_link": "",
+  "trial_duration_hours": 24,
+  "maintenance_message": "",
+  "maintenance_blocking": false,
+  "tools": [
+    { "id": "merge_pdf", "order": 1, "badge": null },
+    { "id": "split_pdf", "order": 2 },
+    { "id": "compress_pdf", "order": 3, "badge": "HOT" },
+    { "id": "e_signature", "order": 4, "badge": "MỚI" }
+  ],
+  "app_update": {
+    "enabled": true,
+    "latest_version": "",
+    "min_supported_version": "",
+    "release_notes": []
+  }
+}

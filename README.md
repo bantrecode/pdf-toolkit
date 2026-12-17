@@ -28,6 +28,12 @@ Các liên kết trên luôn trỏ tới bản phát hành mới nhất; xem m�
 2. **Windows**: giải nén zip, chạy `pdf_toolkit.exe`.
 3. (Tuỳ chọn) Kiểm tra toàn vẹn: so `sha256sum` của file tải về với [SHA256SUMS-android.txt](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/SHA256SUMS-android.txt) / [SHA256SUMS-windows.txt](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/SHA256SUMS-windows.txt).
 
+## Cập nhật & cấu hình từ xa
+
+- **Tự cập nhật (Android):** app tự kiểm tra bản mới (12 giờ/lần, hoặc bấm nút làm mới ở Trang chủ), tải APK đúng kiến trúc máy, kiểm tra SHA-256 rồi mở trình cài đặt. Cần ký các bản phát hành bằng **cùng một khoá** (xem mục ký APK) thì mới cài đè được.
+- **Đổi giao diện/công cụ không cần build lại:** sửa `remote_config.json` ở thư mục gốc rồi commit; hướng dẫn trường ở [docs/remote_config.md](docs/remote_config.md).
+- **Sửa lỗi nhanh (tuỳ chọn):** dùng Shorebird, xem `ARCHITECTURE.md` mục "Vá lỗi không cần cài lại". Lỗi code Dart: `shorebird patch android`; đổi plugin/quyền hoặc muốn phát hành đầy đủ: tăng version trong `pubspec.yaml`, đẩy tag `vX.Y.Z`.
+
 ## Bảo mật (chạy ngầm, không cần bật)
 
 - Không có tài khoản, không analytics, không tải tài liệu lên mạng; OCR chạy hoàn toàn trên máy.
