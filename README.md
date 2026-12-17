@@ -13,13 +13,20 @@ Mọi xử lý diễn ra trên máy, không gửi tài liệu lên mạng.
 | Giấy tờ | Ghép 2 mặt CCCD/thẻ vào giữa 1 trang A4 đúng kích thước thật (85,6 x 54 mm). Di động: **camera có khung chuẩn tỷ lệ thẻ**, chụp mặt trước rồi tự chuyển mặt sau, tự cắt theo khung; có **watermark** (chữ, màu, độ mờ, cỡ, góc xoay, lặp/ở góc) |
 | PDF | Ghép, tách, nén, sắp xếp trang (kéo thả/xoay/xoá), PDF → ảnh, PDF → văn bản, watermark, đánh số trang |
 
-## Cài đặt từ GitHub
+## Tải về (bản mới nhất)
 
-1. Vào tab **Releases** của repo, chọn bản mới nhất.
-2. **Android**: tải `PdfToolkit-arm64-v8a-release.apk` (hầu hết điện thoại hiện nay),
-   mở file và cho phép "Cài đặt ứng dụng không rõ nguồn" cho trình duyệt/Files khi được hỏi.
-3. **Windows**: tải `PdfToolkit-windows-x64.zip`, giải nén, chạy `pdf_toolkit.exe`.
-4. (Tuỳ chọn) Kiểm tra toàn vẹn: so `sha256sum` của file tải về với file `SHA256SUMS-*.txt` cùng trang.
+| Nền tảng | Tải trực tiếp |
+|---|---|
+| Android (hầu hết điện thoại, arm64) | [PdfToolkit-arm64-v8a-release.apk](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/PdfToolkit-arm64-v8a-release.apk) |
+| Android đời cũ (32-bit) | [PdfToolkit-armeabi-v7a-release.apk](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/PdfToolkit-armeabi-v7a-release.apk) |
+| Android x86_64 (máy ảo) | [PdfToolkit-x86_64-release.apk](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/PdfToolkit-x86_64-release.apk) |
+| Windows 64-bit | [PdfToolkit-windows-x64.zip](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/PdfToolkit-windows-x64.zip) |
+
+Các liên kết trên luôn trỏ tới bản phát hành mới nhất; xem mọi bản và ghi chú tại [trang Releases](https://github.com/bantrecode/pdf-toolkit/releases/latest).
+
+1. **Android**: mở file APK, cho phép "Cài đặt ứng dụng không rõ nguồn" cho trình duyệt/Files khi được hỏi.
+2. **Windows**: giải nén zip, chạy `pdf_toolkit.exe`.
+3. (Tuỳ chọn) Kiểm tra toàn vẹn: so `sha256sum` của file tải về với [SHA256SUMS-android.txt](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/SHA256SUMS-android.txt) / [SHA256SUMS-windows.txt](https://github.com/bantrecode/pdf-toolkit/releases/latest/download/SHA256SUMS-windows.txt).
 
 ## Bảo mật (chạy ngầm, không cần bật)
 
@@ -32,7 +39,7 @@ Mọi xử lý diễn ra trên máy, không gửi tài liệu lên mạng.
 ## Phát hành bản mới (cho người làm repo)
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.1.0 && git push origin v1.1.0
 ```
 GitHub Actions (`.github/workflows/release.yml`) sẽ chạy `analyze` + `test`, build APK & zip Windows và đính vào Release.
 
