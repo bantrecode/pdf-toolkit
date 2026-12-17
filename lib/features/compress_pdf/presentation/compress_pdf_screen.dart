@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/utils/file_utils.dart';
+import '../../../core/widgets/dashed_file_card.dart';
 import '../../../core/widgets/result_bar.dart';
 import '../../unlock/presentation/unlock_dialog.dart';
 import '../application/compress_pdf_controller.dart';
@@ -36,20 +36,10 @@ class CompressPdfScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          ListTile(
-            leading: const Icon(Icons.picture_as_pdf),
-            title: Text(
-              state.file?.name ?? 'Chưa chọn file',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: state.file == null
-                ? null
-                : Text(FileUtils.formatSize(state.file!.size)),
-            trailing: OutlinedButton(
-              onPressed: busy ? null : controller.pickFile,
-              child: Text(state.file == null ? 'Chọn file' : 'Đổi file'),
-            ),
+          DashedFileCard(
+            onTap: busy ? null : controller.pickFile,
+            fileName: state.file?.name,
+            fileSize: state.file?.size,
           ),
           const SizedBox(height: 8),
           RadioGroup<CompressionLevel>(

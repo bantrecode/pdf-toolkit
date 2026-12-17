@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../../../core/widgets/dashed_file_card.dart';
 import '../../../core/utils/file_utils.dart';
 import '../../../core/widgets/result_bar.dart';
 import '../../unlock/presentation/unlock_dialog.dart';
@@ -36,23 +37,12 @@ class _SplitPdfScreenState extends ConsumerState<SplitPdfScreen> {
       appBar: AppBar(title: const Text('Tách trang PDF')),
       body: Column(
         children: [
-          ListTile(
-            leading: const Icon(Icons.picture_as_pdf),
-            title: Text(
-              state.file?.name ?? 'Chưa chọn file',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: state.file == null
+          DashedFileCard(
+            onTap: busy ? null : controller.pickFile,
+            fileName: state.file?.name,
+            detail: state.file == null
                 ? null
-                : Text(
-                    '${state.pageCount} trang · '
-                    '${FileUtils.formatSize(state.file!.size)}',
-                  ),
-            trailing: OutlinedButton(
-              onPressed: busy ? null : controller.pickFile,
-              child: Text(state.file == null ? 'Chọn file' : 'Đổi file'),
-            ),
+                : '${state.pageCount} trang · ${FileUtils.formatSize(state.file!.size)}',
           ),
           if (doc != null) ...[
             Padding(

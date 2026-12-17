@@ -203,6 +203,24 @@ core/widgets/  app_primary_button.dart, tool_grid_item.dart, app_bottom_sheet.da
 ```
 - Icon dùng gói `lucide_icons_flutter`. `AppTheme` chưa gắn vào `MaterialApp`; bước 3-4 sẽ áp dụng (Studio bọc bằng `Theme(data: AppTheme.studio)`).
 
+### Giao diện mới - Trang chủ / Tài liệu / Công cụ (bước 3 lộ trình UI)
+```
+main.dart                      # MaterialApp dùng AppTheme.light
+features/home/
+├── data/recent_files_service.dart        # Liệt kê / đổi tên / xoá PDF trong thư mục kết quả
+├── application/recent_files_provider.dart
+└── presentation/
+    ├── home_screen.dart   # Khung NavigationBar 3 tab
+    ├── home_tab.dart      # Chào, huy hiệu dùng thử/Pro, 2 hero card, 8 công cụ nhanh, tài liệu gần đây
+    ├── files_tab.dart     # Toàn bộ tài liệu đã xuất (+ màn trạng thái trống)
+    ├── tools_tab.dart     # Lưới mọi công cụ
+    ├── tools_catalog.dart # Danh mục công cụ dùng chung (icon, màu, màn hình đích)
+    └── recent_file_tile.dart  # Thẻ file: thumbnail trang 1, menu Xem/Đổi tên/Chia sẻ/Đóng dấu/Xoá (AppBottomSheet)
+core/widgets/dashed_file_card.dart  # Thẻ chọn file viền nét đứt (Nén, Tách, Sắp xếp, Công cụ PDF)
+```
+- `ResultBar` đổi sang thẻ hoàn thành kiểu mới (nút Mở / Chia sẻ). Huy hiệu ở Trang chủ đọc `UnlockManagerService` (hết dùng thử sẽ hiện thời gian Pro còn lại hoặc số lượt miễn phí).
+- Logic nghiệp vụ và luồng quảng cáo giữ nguyên. Bước 4 (Dark Studio cho khu vực quét) chưa làm.
+
 ### Chưa làm (ứng viên cho bước sau)
 Khoá app bằng sinh trắc học, đặt mật khẩu cho PDF (gói `pdf` chưa có cài đặt mã hoá; cần thư viện khác), hoàn tác sau khi đã áp bút xoá/căn góc, tự phát hiện 4 góc trong app (hiện dựa vào máy quét ML Kit), OCR toàn bộ nhiều trang thành 1 file `.txt`,
 kiểm thử camera/ML Kit trên máy thật.

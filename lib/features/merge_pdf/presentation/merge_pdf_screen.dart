@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/utils/file_utils.dart';
+import '../../../core/widgets/app_primary_button.dart';
+import '../../../core/widgets/empty_state_widget.dart';
 import '../../../core/widgets/result_bar.dart';
 import '../../unlock/presentation/unlock_dialog.dart';
 import '../application/merge_pdf_controller.dart';
@@ -22,7 +25,13 @@ class MergePdfScreen extends ConsumerWidget {
         children: [
           Expanded(
             child: state.files.isEmpty
-                ? const Center(child: Text('Chọn ít nhất 2 file PDF để ghép'))
+                ? EmptyStateWidget(
+                    icon: LucideIcons.combine,
+                    title: 'Chọn ít nhất 2 file PDF',
+                    message: 'Sắp xếp thứ tự rồi ghép thành một file.',
+                    actionLabel: 'Chọn file',
+                    onAction: merging ? null : controller.pickFiles,
+                  )
                 : ReorderableListView.builder(
                     buildDefaultDragHandles: false,
                     itemCount: state.files.length,
@@ -79,19 +88,14 @@ class MergePdfScreen extends ConsumerWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
+                  child: AppPrimaryButton(
+                    label: 'Ghép PDF',
+                    loading: merging,
                     onPressed: state.canMerge
                         ? () => controller.merge(
                             requestUnlock: () => showUnlockDialog(context),
                           )
                         : null,
-                    child: merging
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Ghép PDF'),
                   ),
                 ),
               ],

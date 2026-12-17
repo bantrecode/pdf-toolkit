@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../../../core/utils/file_utils.dart';
+import '../../../core/widgets/dashed_file_card.dart';
 import '../../../core/utils/signature_placement.dart';
 import '../../../core/utils/watermark.dart';
 import '../../../core/widgets/watermark_settings.dart';
@@ -67,31 +67,21 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          ListTile(
-            leading: const Icon(Icons.picture_as_pdf),
-            title: Text(
-              file?.name ?? 'Chưa chọn file',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: file == null
+          DashedFileCard(
+            onTap: state.busy
                 ? null
-                : Text(FileUtils.formatSize(file.size)),
-            trailing: OutlinedButton(
-              onPressed: state.busy
-                  ? null
-                  : () async {
-                      await c.pickFile();
-                      if (!mounted) return;
-                      setState(() {
-                        _sigs.clear();
-                        _signPage = 1;
-                      });
-                    },
-              child: Text(file == null ? 'Chọn file' : 'Đổi file'),
-            ),
+                : () async {
+                    await c.pickFile();
+                    if (!mounted) return;
+                    setState(() {
+                      _sigs.clear();
+                      _signPage = 1;
+                    });
+                  },
+            fileName: file?.name,
+            fileSize: file?.size,
           ),
-          const Divider(),
+          const SizedBox(height: 12),
           Card(
             child: ListTile(
               leading: const Icon(Icons.image_outlined),

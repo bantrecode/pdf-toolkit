@@ -1,68 +1,62 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../compress_pdf/presentation/compress_pdf_screen.dart';
-import '../../id_card_pdf/presentation/id_card_merge_screen.dart';
-import '../../scan_document/presentation/scan_document_screen.dart';
-import '../../merge_pdf/presentation/merge_pdf_screen.dart';
-import '../../organize_pdf/presentation/organize_pdf_screen.dart';
-import '../../pdf_tools/presentation/pdf_tools_screen.dart';
-import '../../split_pdf/presentation/split_pdf_screen.dart';
+import '../application/recent_files_provider.dart';
+import 'files_tab.dart';
+import 'home_tab.dart';
+import 'tools_catalog.dart';
+import 'tools_tab.dart';
 
-class HomeScreen extends StatelessWidget {
+/// Khung chính: 3 tab Trang chủ / Tài liệu / Công cụ.
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    void open(Widget screen) =>
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
 
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  int _index = 0;
+
+  void _go(int i) {
+    setState(() => _index = i);
+    if (i != 2) ref.invalidate(recentFilesProvider);
+  }
+
+  Future<void> _openScan() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: toolScan.builder));
+    // Quay lại: có thể đã xuất file mới.
+    ref.invalidate(recentFilesProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('PDF Toolkit')),
-      body: ListView(
+      body: IndexedStack(
+        index: _index,
         children: [
-          ListTile(
-            leading: const Icon(Icons.document_scanner_outlined),
-            title: const Text('Quét tài liệu'),
-            subtitle: const Text('Chụp giấy tờ, tự cắt, lọc rõ nét, xuất PDF'),
-            onTap: () => open(const ScanDocumentScreen()),
+          HomeTab(onSeeAllFiles: () => _go(1)),
+          FilesTab(onScan: _openScan),
+          const ToolsTab(),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: _go,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(LucideIcons.house),
+            label: 'Trang chủ',
           ),
-          ListTile(
-            leading: const Icon(Icons.badge_outlined),
-            title: const Text('Ghép CCCD vào A4'),
-            subtitle: const Text('2 mặt thẻ trên 1 trang, in được ngay'),
-            onTap: () => open(const IdCardMergeScreen()),
+          NavigationDestination(
+            icon: Icon(LucideIcons.folder),
+            label: 'Tài liệu',
           ),
-          ListTile(
-            leading: const Icon(Icons.merge_type),
-            title: const Text('Ghép PDF'),
-            subtitle: const Text('Ghép nhiều file PDF thành một'),
-            onTap: () => open(const MergePdfScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.content_cut),
-            title: const Text('Tách trang PDF'),
-            subtitle: const Text('Chọn các trang cần lấy ra'),
-            onTap: () => open(const SplitPdfScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.view_agenda_outlined),
-            title: const Text('Sắp xếp trang PDF'),
-            subtitle: const Text('Đổi thứ tự, xoay, xoá trang'),
-            onTap: () => open(const OrganizePdfScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.compress),
-            title: const Text('Nén PDF'),
-            subtitle: const Text('Giảm dung lượng file'),
-            onTap: () => open(const CompressPdfScreen()),
-          ),
-          ListTile(
-            leading: const Icon(Icons.build_outlined),
-            title: const Text('Công cụ PDF'),
-            subtitle: const Text(
-              'PDF → ảnh, PDF → văn bản, watermark, số trang',
-            ),
-            onTap: () => open(const PdfToolsScreen()),
+          NavigationDestination(
+            icon: Icon(LucideIcons.layoutGrid),
+            label: 'Công cụ',
           ),
         ],
       ),

@@ -1,0 +1,46 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/widgets/tool_grid_item.dart';
+import 'tools_catalog.dart';
+
+/// Tab "Công cụ": toàn bộ tính năng dạng lưới.
+class ToolsTab extends StatelessWidget {
+  const ToolsTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: Text(
+                'Công cụ',
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            sliver: SliverGrid.count(
+              crossAxisCount: 3,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 0.95,
+              children: [
+                for (final t in allTools)
+                  ToolGridItem(
+                    icon: t.icon,
+                    label: t.label,
+                    colors: t.colors,
+                    onTap: () => t.open(context),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

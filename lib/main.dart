@@ -6,6 +6,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import 'features/home/presentation/home_screen.dart';
 import 'core/constants/app_constants.dart';
+import 'core/theme/app_theme.dart';
 import 'core/utils/platform_support.dart';
 import 'providers/providers.dart';
 import 'services/secure_cleanup_service.dart';
@@ -29,7 +30,12 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: HomeScreen()),
+      child: MaterialApp(
+        title: 'PDF Toolkit',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        home: const HomeScreen(),
+      ),
     ),
   );
 }
