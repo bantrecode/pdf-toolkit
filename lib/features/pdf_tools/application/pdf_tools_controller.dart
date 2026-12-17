@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/app_exception.dart';
 import '../../../core/utils/signature_placement.dart';
-import '../../../core/utils/text_image.dart';
+import '../../../core/utils/watermark.dart';
 import '../../../providers/providers.dart';
 import '../../merge_pdf/data/pdf_picker_service.dart';
 import '../../unlock/application/unlock_controller.dart';
@@ -150,17 +150,15 @@ class PdfToolsController extends Notifier<PdfToolsState> {
       });
 
   Future<void> stamp({
-    required String watermark,
+    required WatermarkOptions? watermark,
     required bool pageNumbers,
     required Future<bool> Function() requestUnlock,
   }) => _run(requestUnlock, 'Đã chèn watermark / số trang', (file) async {
-    final text = watermark.trim();
-    final png = text.isEmpty ? null : await TextImage.renderPng(text);
     final out = await ref
         .read(pdfToolsServiceProvider)
         .stamp(
           file.path,
-          watermarkPng: png,
+          watermark: watermark,
           pageNumbers: pageNumbers,
           onProgress: (d, t) => state = state.copyWith(progress: d / t),
         );

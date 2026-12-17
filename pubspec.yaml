@@ -51,6 +51,7 @@ dependencies:
   cunning_document_scanner: ^3.1.0
   google_mlkit_text_recognition: ^1.0.3
   camera: ^0.12.2
+  lucide_icons_flutter: ^4.0.5
 dev_dependencies:
   flutter_test:
     sdk: flutter

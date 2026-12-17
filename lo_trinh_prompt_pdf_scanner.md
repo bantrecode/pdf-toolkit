@@ -1,10 +1,12 @@
 # Lộ Trình & Bộ Prompt Hoàn Thiện Ứng Dụng PDF & Document Scanner (Flutter)
 
 Tài liệu này tổng hợp đầy đủ các **Prompt chuẩn theo thứ tự thực hiện** để bạn gửi cho Claude AI trong VS Code. Quy trình được chia thành 2 giai đoạn:
+
 1. **Giai đoạn 1 (Tính năng):** Bổ sung tính năng Ký tên điện tử (E-Signature) và đồng bộ bảng chỉnh Watermark sang màn Công cụ PDF.
 2. **Giai đoạn 2 (Làm mới toàn diện giao diện - UI/UX Redesign):** Xây dựng Design System chuẩn đẹp và nâng cấp toàn bộ các màn hình theo phong cách hiện đại (tương tự CamScanner, Adobe Scan).
 
 > **Lưu ý quan trọng khi chạy với Claude:**
+>
 > - Mở **một phiên chat mới (New Chat)** cho mỗi bước để tránh đầy bộ nhớ ngữ cảnh (Context Limit) và giúp Claude tập trung 100% độ chính xác.
 > - Sau mỗi bước, luôn kiểm tra `flutter analyze` và `flutter test` để đảm bảo không phát sinh lỗi hay phá vỡ logic cũ.
 
@@ -13,6 +15,7 @@ Tài liệu này tổng hợp đầy đủ các **Prompt chuẩn theo thứ tự
 ## GIAI ĐOẠN 1: HOÀN THIỆN TÍNH NĂNG CÒN THIẾU
 
 ### Bước 1: Bổ sung Ký tên điện tử (E-Signature) & Đồng bộ Watermark
+
 **Mục tiêu:** Hoàn thiện mảnh ghép cuối cùng của bộ công cụ văn phòng và đồng nhất giao diện đóng dấu giữa các màn hình.
 
 ```text
@@ -54,6 +57,7 @@ Yêu cầu chi tiết các thành phần cần xây dựng:
 ## GIAI ĐOẠN 2: LÀM MỚI TOÀN DIỆN GIAO DIỆN (UI/UX REDESIGN)
 
 ### Bước 2: Dựng Bộ khung Design System & Các Widget dùng chung
+
 **Mục tiêu:** Ép Claude tạo ra bộ quy chuẩn màu sắc, icon, font chữ, nút bấm, thẻ Card và BottomSheet chuẩn đẹp trước. Chưa sửa vội các màn hình tính năng để AI tập trung 100% vào thẩm mỹ.
 
 ```text
@@ -84,6 +88,7 @@ Hãy tạo đầy đủ các file trên, đảm bảo `flutter analyze` sạch s
 ---
 
 ### Bước 3: Làm mới "Màn hình Chính (Home), Công cụ PDF & Quản lý File"
+
 **Mục tiêu:** Thay đổi diện mạo ngay khi mở app – tạo ấn tượng chuyên nghiệp, dễ thao tác một tay.
 
 ```text
@@ -110,6 +115,7 @@ Hãy cập nhật code cho các màn hình trên, chạy `flutter analyze` và `
 ---
 
 ### Bước 4: Làm mới "Studio Chỉnh sửa Tài liệu (Scan Editor, Chỉnh 4 góc, Bút xóa, Đóng dấu, OCR)"
+
 **Mục tiêu:** Biến khu vực chỉnh sửa ảnh thành một studio chuyên nghiệp trên nền tối (Dark Studio Mode), các bảng điều khiển trượt mượt mà.
 
 ```text
@@ -144,3 +150,15 @@ Hãy hoàn thiện toàn bộ các màn hình này, cập nhật `ARCHITECTURE.m
   - [ ] Xuất thử **PDF tìm kiếm được (Searchable PDF)** có dấu tiếng Việt, mở bằng trình đọc PDF để kiểm tra khả năng bôi đen và tìm kiếm từ khóa có dấu.
   - [ ] Kiểm tra cảm ứng bút xóa và kéo thả chữ ký bằng ngón tay trên màn hình cảm ứng thật.
   - [ ] Kiểm tra quyền truy cập Camera và lưu file ra thư mục thiết bị trên Android 13/14+.
+
+
+
+
+Tại màn hình xem trước của trình chỉnh sửa quét tài liệu (Scan Editor), hiện tại các chữ ký đã chèn chỉ hiển thị dưới dạng nhãn chữ "N chữ ký" chứ chưa hiện hình ảnh chữ ký trực tiếp trên trang.
+
+Hãy cập nhật phần hiển thị ảnh xem trước này như sau:
+
+1. Sử dụng widget `Stack` (kết hợp `LayoutBuilder` hoặc `Positioned`) để vẽ đè trực tiếp các hình ảnh chữ ký (PNG) đã đặt của trang đó lên trên ảnh tài liệu xem trước theo đúng tọa độ tỷ lệ chuẩn hóa (0.0 -> 1.0), kích thước và góc xoay đã lưu.
+2. Lớp hiển thị chữ ký trên màn hình xem trước này ở chế độ chỉ đọc (`IgnorePointer`), không làm ảnh hưởng đến thao tác vuốt chuyển trang hay phóng to thu nhỏ của người dùng.
+3. Giữ nguyên cơ chế tự động xóa chữ ký khi người dùng thực hiện Xoay, Cắt hoặc Chỉnh 4 góc (có thể thêm một thông báo `SnackBar` ngắn gọn báo *"Đã xóa chữ ký do thay đổi khung trang"* để người dùng biết).
+4. Đảm bảo `flutter analyze` sạch sẽ và toàn bộ unit test hiện tại vẫn pass.

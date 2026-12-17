@@ -5,6 +5,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/signature_placement.dart';
+import '../../../core/utils/watermark.dart';
+import '../../../core/widgets/watermark_settings.dart';
 import '../../signature/presentation/signature_place_screen.dart';
 import '../../../core/widgets/result_bar.dart';
 import '../../unlock/presentation/unlock_dialog.dart';
@@ -18,16 +20,15 @@ class PdfToolsScreen extends ConsumerStatefulWidget {
 }
 
 class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
-  final _watermark = TextEditingController();
+  bool _watermarkOn = false;
+  WatermarkOptions _watermark = const WatermarkOptions(
+    fontSize: 48,
+    opacity: 0.25,
+    text: 'BẢN SAO',
+  );
   bool _pageNumbers = false;
   int _signPage = 1; // số trang hiển thị (từ 1)
   final Map<int, List<SignaturePlacement>> _sigs = {};
-
-  @override
-  void dispose() {
-    _watermark.dispose();
-    super.dispose();
-  }
 
   Future<void> _placeSignature() async {
     final c = ref.read(pdfToolsControllerProvider.notifier);
@@ -120,14 +121,19 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: _watermark,
-                    decoration: const InputDecoration(
-                      labelText: 'Chữ watermark (để trống nếu không cần)',
-                      isDense: true,
-                      border: OutlineInputBorder(),
-                    ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _watermarkOn,
+                    onChanged: (v) => setState(() => _watermarkOn = v),
+                    title: const Text('Đóng dấu watermark'),
                   ),
+                  if (_watermarkOn)
+                    WatermarkSettings(
+                      value: _watermark,
+                      previewAspect: 595 / 842,
+                      previewWidthPt: 595,
+                      onChanged: (v) => setState(() => _watermark = v),
+                    ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _pageNumbers,
@@ -142,7 +148,9 @@ class _PdfToolsScreenState extends ConsumerState<PdfToolsScreen> {
                   FilledButton(
                     onPressed: ready
                         ? () => c.stamp(
-                            watermark: _watermark.text,
+                            watermark: _watermarkOn && !_watermark.isEmpty
+                                ? _watermark
+                                : null,
                             pageNumbers: _pageNumbers,
                             requestUnlock: unlock,
                           )

@@ -196,6 +196,13 @@ core/utils/signature_placement.dart   # Toạ độ chuẩn hoá 0..1 <-> pixel,
 - Công cụ PDF: chọn trang -> đặt chữ ký -> lưu PDF mới. Trang được render lại thành ảnh nên mất chữ chọn được (giống watermark). Góc xoay: màn hình theo chiều kim đồng hồ, PDF ngược lại nên đảo dấu.
 - Chữ ký chỉ là hình ảnh, không phải chữ ký số có chứng thư.
 
+### Design System (bước 2 lộ trình UI, chưa áp vào màn hình)
+```
+core/theme/    app_colors.dart (light, pastel, Dark Studio), app_text_styles.dart, app_theme.dart (AppTheme.light / AppTheme.studio)
+core/widgets/  app_primary_button.dart, tool_grid_item.dart, app_bottom_sheet.dart (showAppBottomSheet), empty_state_widget.dart
+```
+- Icon dùng gói `lucide_icons_flutter`. `AppTheme` chưa gắn vào `MaterialApp`; bước 3-4 sẽ áp dụng (Studio bọc bằng `Theme(data: AppTheme.studio)`).
+
 ### Chưa làm (ứng viên cho bước sau)
 Khoá app bằng sinh trắc học, đặt mật khẩu cho PDF (gói `pdf` chưa có cài đặt mã hoá; cần thư viện khác), hoàn tác sau khi đã áp bút xoá/căn góc, tự phát hiện 4 góc trong app (hiện dựa vào máy quét ML Kit), OCR toàn bộ nhiều trang thành 1 file `.txt`,
-watermark cho PDF Công cụ PDF dùng chung bảng chỉnh mới (hiện chỉ có chữ), kiểm thử camera/ML Kit trên máy thật.
+kiểm thử camera/ML Kit trên máy thật.

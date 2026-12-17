@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf_toolkit/core/utils/signature_placement.dart';
+import 'package:pdf_toolkit/core/utils/watermark.dart';
 import 'package:pdf_toolkit/features/pdf_tools/data/pdf_tools_service.dart';
 import 'package:pdf_toolkit/features/scan_document/data/scan_image_processor.dart';
 import 'package:pdfrx/pdfrx.dart' as rx;
@@ -89,6 +91,33 @@ void main() {
       expect(() => tools.stamp(input), throwsA(isA<Exception>()));
     },
   );
+
+  test('stamp với watermark mới và sign tạo PDF cùng số trang', () async {
+    final input = await makePdf(2);
+    final wm = await tools.stamp(
+      input,
+      watermark: const WatermarkOptions(text: 'BẢN SAO', fontSize: 40),
+    );
+    final d1 = await rx.PdfDocument.openFile(wm);
+    expect(d1.pages.length, 2);
+    await d1.dispose();
+
+    final sig = File('${dir.path}/sig.png')
+      ..writeAsBytesSync(
+        img.encodePng(
+          img.Image(width: 40, height: 20, numChannels: 4)
+            ..clear(img.ColorRgba8(0, 0, 0, 255)),
+        ),
+      );
+    expect(() => tools.sign(input, {}), throwsA(isA<Exception>()));
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    final out = await tools.sign(input, {
+      1: [SignaturePlacement(path: sig.path, aspect: 0.5, cy: 0.7)],
+    });
+    final d2 = await rx.PdfDocument.openFile(out);
+    expect(d2.pages.length, 2);
+    await d2.dispose();
+  });
 
   group('applyAdjustment', () {
     img.Image gray(int v) {

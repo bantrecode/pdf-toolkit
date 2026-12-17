@@ -1,6 +1,4 @@
 import 'dart:io';
-import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:path/path.dart' as p;
@@ -13,6 +11,7 @@ import '../../../core/utils/file_utils.dart';
 import '../../../core/utils/pdf_page_assembler.dart';
 import '../../../core/utils/pdf_raster.dart';
 import '../../../core/utils/signature_placement.dart';
+import '../../../core/utils/watermark.dart';
 
 /// 1 trang trong màn hình sắp xếp: trang gốc [source] (từ 0) và số lần xoay 90°.
 class PageEdit {
@@ -126,18 +125,20 @@ class PdfToolsService {
   /// Đánh đổi: trang được render thành ảnh nên mất chữ chọn được.
   Future<String> stamp(
     String inputPath, {
-    Uint8List? watermarkPng,
+    WatermarkOptions? watermark,
     bool pageNumbers = false,
     void Function(int done, int total)? onProgress,
   }) async {
-    if (watermarkPng == null && !pageNumbers) {
+    final stampMark = watermark == null
+        ? null
+        : await WatermarkStamp.create(watermark);
+    if (stampMark == null && !pageNumbers) {
       throw const PdfProcessException('Chưa chọn watermark hay số trang');
     }
     final doc = await PdfPageAssembler.open(inputPath, 0);
     try {
       final total = doc.pages.length;
       final out = pw.Document(compress: true);
-      final wm = watermarkPng == null ? null : pw.MemoryImage(watermarkPng);
       for (var i = 0; i < total; i++) {
         final page = doc.pages[i];
         final bg = pw.MemoryImage(
@@ -156,20 +157,11 @@ class PdfToolsService {
                   top: 0,
                   child: pw.Image(bg, width: w, height: h, fit: pw.BoxFit.fill),
                 ),
-                if (wm != null)
+                if (stampMark != null)
                   pw.Positioned(
                     left: 0,
                     top: 0,
-                    child: pw.SizedBox(
-                      width: w,
-                      height: h,
-                      child: pw.Center(
-                        child: pw.Transform.rotate(
-                          angle: math.pi / 6,
-                          child: pw.Image(wm, width: w * 0.7),
-                        ),
-                      ),
-                    ),
+                    child: stampMark.overlay(w, h),
                   ),
                 if (pageNumbers)
                   pw.Positioned(
