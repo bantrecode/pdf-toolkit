@@ -32,8 +32,11 @@ class _SignatureLibraryScreenState
   }
 
   Future<void> _create() async {
+    final theme = Theme.of(context);
     final saved = await Navigator.of(context).push<SavedSignature>(
-      MaterialPageRoute(builder: (_) => const SignaturePadScreen()),
+      MaterialPageRoute(
+        builder: (_) => Theme(data: theme, child: const SignaturePadScreen()),
+      ),
     );
     if (saved == null || !mounted) return;
     // Vừa vẽ xong thì dùng luôn.

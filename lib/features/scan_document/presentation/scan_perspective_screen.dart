@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../data/perspective_warp.dart';
 
 /// Căn 4 góc thủ công (cắt phối cảnh): kéo 4 chấm tròn vào 4 góc tờ giấy.
@@ -18,6 +19,7 @@ class ScanPerspectiveScreen extends StatefulWidget {
 
 class _ScanPerspectiveScreenState extends State<ScanPerspectiveScreen> {
   Quad _quad = defaultQuad();
+  int? _active; // góc đang kéo (hiện kính lúp)
   double? _aspect;
 
   @override
@@ -50,7 +52,6 @@ class _ScanPerspectiveScreenState extends State<ScanPerspectiveScreen> {
     final aspect = _aspect;
     final valid = isConvexQuad(_quad);
     return Scaffold(
-      backgroundColor: Colors.grey.shade900,
       appBar: AppBar(
         title: const Text('Căn 4 góc'),
         leading: IconButton(
@@ -100,31 +101,33 @@ class _ScanPerspectiveScreenState extends State<ScanPerspectiveScreen> {
                                     top: _quad[i * 2 + 1] * size.height - 24,
                                     child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
+                                      onPanStart: (_) =>
+                                          setState(() => _active = i),
+                                      onPanEnd: (_) =>
+                                          setState(() => _active = null),
+                                      onPanCancel: () =>
+                                          setState(() => _active = null),
                                       onPanUpdate: (d) =>
                                           _drag(i, d.delta, size),
                                       child: SizedBox(
                                         width: 48,
                                         height: 48,
-                                        child: Center(
-                                          child: Container(
-                                            width: 22,
-                                            height: 22,
-                                            decoration: BoxDecoration(
-                                              shape: BoxShape.circle,
-                                              color: Colors.white.withValues(
-                                                alpha: 0.35,
-                                              ),
-                                              border: Border.all(
-                                                color: valid
-                                                    ? Colors.lightGreenAccent
-                                                    : Colors.redAccent,
-                                                width: 3,
-                                              ),
-                                            ),
+                                        child: CustomPaint(
+                                          painter: _CrosshairPainter(
+                                            valid
+                                                ? AppColors.studioAccent
+                                                : const Color(0xFFF87171),
                                           ),
                                         ),
                                       ),
                                     ),
+                                  ),
+                                if (_active != null)
+                                  _Magnifier(
+                                    imagePath: widget.basePath,
+                                    quad: _quad,
+                                    corner: _active!,
+                                    box: size,
                                   ),
                               ],
                             );
@@ -186,4 +189,80 @@ class _QuadPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_QuadPainter old) => true;
+}
+
+/// Vòng tròn tâm ngắm: viền tối bên ngoài + vòng sáng + dấu thập, nhìn rõ trên
+/// mọi nền giấy.
+class _CrosshairPainter extends CustomPainter {
+  _CrosshairPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final dark = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = Colors.black.withValues(alpha: 0.7)
+      ..strokeWidth = 5.5;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..color = color
+      ..strokeWidth = 2.8;
+    canvas.drawCircle(c, 15, dark);
+    canvas.drawCircle(c, 15, ring);
+    for (final d in const [Offset(1, 0), Offset(0, 1)]) {
+      final a = c - d * 22;
+      final b = c + d * 22;
+      canvas.drawLine(a, b, dark..strokeWidth = 4);
+      canvas.drawLine(a, b, ring..strokeWidth = 1.6);
+    }
+    canvas.drawCircle(c, 2, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_CrosshairPainter old) => old.color != color;
+}
+
+/// Kính lúp phóng to vùng quanh góc đang kéo, đặt ở góc trên đối diện.
+class _Magnifier extends StatelessWidget {
+  const _Magnifier({
+    required this.imagePath,
+    required this.quad,
+    required this.corner,
+    required this.box,
+  });
+
+  final String imagePath;
+  final Quad quad;
+  final int corner;
+  final Size box;
+
+  static const double _size = 112;
+
+  @override
+  Widget build(BuildContext context) {
+    final x = quad[corner * 2] * box.width;
+    final y = quad[corner * 2 + 1] * box.height;
+    // Đặt kính lúp ở nửa trên, phía đối diện với ngón tay.
+    final onLeft = x > box.width / 2;
+    final cx = onLeft ? _size / 2 + 8 : box.width - _size / 2 - 8;
+    final cy = _size / 2 + 8;
+    return Positioned(
+      left: cx - _size / 2,
+      top: cy - _size / 2,
+      child: IgnorePointer(
+        child: RawMagnifier(
+          size: const Size(_size, _size),
+          magnificationScale: 2.6,
+          focalPointOffset: Offset(x - cx, y - cy),
+          decoration: const MagnifierDecoration(
+            shape: CircleBorder(
+              side: BorderSide(color: AppColors.studioAccent, width: 3),
+            ),
+            shadows: [BoxShadow(color: Colors.black54, blurRadius: 10)],
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -50,8 +50,12 @@ class _SignaturePlaceScreenState extends ConsumerState<SignaturePlaceScreen> {
   }
 
   Future<void> _add() async {
+    final theme = Theme.of(context);
     final picked = await Navigator.of(context).push<SavedSignature>(
-      MaterialPageRoute(builder: (_) => const SignatureLibraryScreen()),
+      MaterialPageRoute(
+        builder: (_) =>
+            Theme(data: theme, child: const SignatureLibraryScreen()),
+      ),
     );
     if (picked == null || !mounted) return;
     final png = await File(picked.path).readAsBytes();

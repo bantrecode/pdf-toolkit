@@ -28,6 +28,7 @@ class _ScanEraserScreenState extends State<ScanEraserScreen> {
   List<double> _current = [];
   double _radius = 0.02; // theo chiều rộng ảnh
   bool _draw = true;
+  bool _sizing = false; // đang kéo thanh cỡ bút: hiện vòng minh hoạ
 
   double? _aspect;
   String? _resultPath;
@@ -128,7 +129,6 @@ class _ScanEraserScreenState extends State<ScanEraserScreen> {
   Widget build(BuildContext context) {
     final aspect = _aspect;
     return Scaffold(
-      backgroundColor: Colors.grey.shade900,
       appBar: AppBar(
         title: const Text('Bút xoá'),
         leading: IconButton(
@@ -196,6 +196,25 @@ class _ScanEraserScreenState extends State<ScanEraserScreen> {
                                       ],
                                     ),
                                   ),
+                                  if (_sizing)
+                                    Center(
+                                      child: IgnorePointer(
+                                        child: Container(
+                                          width: _radius * 2 * size.width,
+                                          height: _radius * 2 * size.width,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Colors.redAccent.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                            border: Border.all(
+                                              color: Colors.white,
+                                              width: 2,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   if (_processing)
                                     const Positioned(
                                       top: 8,
@@ -246,6 +265,15 @@ class _ScanEraserScreenState extends State<ScanEraserScreen> {
                           onSelectionChanged: (s) =>
                               setState(() => _draw = s.first),
                         ),
+                        const Spacer(),
+                        FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                          ),
+                          onPressed: _strokes.isEmpty ? null : _undo,
+                          icon: const Icon(Icons.undo, size: 18),
+                          label: const Text('Hoàn tác'),
+                        ),
                       ],
                     ),
                     Row(
@@ -256,6 +284,9 @@ class _ScanEraserScreenState extends State<ScanEraserScreen> {
                             value: _radius,
                             min: 0.005,
                             max: 0.06,
+                            onChangeStart: (_) =>
+                                setState(() => _sizing = true),
+                            onChangeEnd: (_) => setState(() => _sizing = false),
                             onChanged: (v) => setState(() => _radius = v),
                           ),
                         ),

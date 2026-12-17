@@ -221,6 +221,20 @@ core/widgets/dashed_file_card.dart  # Thẻ chọn file viền nét đứt (Nén
 - `ResultBar` đổi sang thẻ hoàn thành kiểu mới (nút Mở / Chia sẻ). Huy hiệu ở Trang chủ đọc `UnlockManagerService` (hết dùng thử sẽ hiện thời gian Pro còn lại hoặc số lượt miễn phí).
 - Logic nghiệp vụ và luồng quảng cáo giữ nguyên. Bước 4 (Dark Studio cho khu vực quét) chưa làm.
 
+### Dark Studio - khu vực quét / chỉnh sửa (bước 4 lộ trình UI)
+```
+features/scan_document/presentation/
+├── scan_document_screen.dart  # Studio: Theme(AppTheme.studio), pill "Trang n / N", PageView vuốt ngang, toolbar icon+chữ, bảng "Xuất file"
+├── scan_tool_panels.dart      # FilterPanel (thumbnail thật từng bộ lọc), AdjustPanel (% sáng/tương phản), WatermarkPanel
+├── scan_ocr_screen.dart       # Ảnh gốc + văn bản sửa được + Sao chép / Lưu .TXT / PDF tìm kiếm
+├── scan_perspective_screen.dart  # Chấm tâm ngắm + kính lúp RawMagnifier khi kéo góc
+├── scan_eraser_screen.dart    # Vòng minh hoạ cỡ cọ khi kéo thanh, nút Hoàn tác nổi
+└── studio_widgets.dart        # pushStudio, StudioToolButton, PagePill, StudioSlider
+```
+- Màn hình đẩy bằng `Navigator.push` không thừa kế theme nên phải bọc: dùng `pushStudio` (hoặc `Theme(data: ...)`).
+- PageView chỉ cho kéo/pan ảnh khi đã phóng to, để vuốt ngang vẫn đổi được trang.
+- Thumbnail bộ lọc tạo bằng `renderPreview(maxSide: 180)` mỗi lần mở bảng (6 ảnh nhỏ, chạy isolate).
+
 ### Chưa làm (ứng viên cho bước sau)
 Khoá app bằng sinh trắc học, đặt mật khẩu cho PDF (gói `pdf` chưa có cài đặt mã hoá; cần thư viện khác), hoàn tác sau khi đã áp bút xoá/căn góc, tự phát hiện 4 góc trong app (hiện dựa vào máy quét ML Kit), OCR toàn bộ nhiều trang thành 1 file `.txt`,
 kiểm thử camera/ML Kit trên máy thật.

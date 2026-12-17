@@ -313,6 +313,24 @@ class ScanDocumentController extends Notifier<ScanState> {
     return const [];
   }
 
+  /// Ảnh nhỏ của trang hiện tại với từng bộ lọc (để chọn bằng hình).
+  Future<Map<ScanFilter, String>> filterThumbs() async {
+    final page = state.current;
+    if (page == null) return const {};
+    final out = <ScanFilter, String>{};
+    for (final f in ScanFilter.values) {
+      try {
+        out[f] = await _service.renderPreview(
+          page.originalPath,
+          f,
+          page.quarterTurns,
+          maxSide: 180,
+        );
+      } catch (_) {}
+    }
+    return out;
+  }
+
   /// Ảnh trang đã xoay + lọc (bản xem trước) để đặt chữ ký. `null` nếu chưa có.
   String? signatureBase() => state.current?.previewPath;
 

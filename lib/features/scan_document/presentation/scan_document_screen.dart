@@ -1,141 +1,178 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/platform_support.dart';
-import '../../../core/widgets/result_bar.dart';
-import '../../../core/widgets/watermark_settings.dart';
-import '../../unlock/presentation/unlock_dialog.dart';
 import '../../../core/utils/signature_placement.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
+import '../../../core/widgets/empty_state_widget.dart';
+import '../../../core/widgets/result_bar.dart';
 import '../../signature/presentation/signature_place_screen.dart';
+import '../../unlock/presentation/unlock_dialog.dart';
 import '../application/scan_document_controller.dart';
 import '../data/ocr_service.dart';
 import '../data/scan_eraser.dart';
-import 'scan_eraser_screen.dart';
-import 'scan_perspective_screen.dart';
 import '../data/scan_image_processor.dart';
+import 'scan_eraser_screen.dart';
+import 'scan_ocr_screen.dart';
+import 'scan_perspective_screen.dart';
+import 'scan_tool_panels.dart';
+import 'studio_widgets.dart';
 
-/// Chỉ hiển thị và bắt sự kiện; logic nằm ở ScanDocumentController.
-class ScanDocumentScreen extends ConsumerWidget {
+/// Studio chỉnh sửa trang quét (nền tối). Chỉ hiển thị và bắt sự kiện;
+/// logic nằm ở ScanDocumentController.
+class ScanDocumentScreen extends ConsumerStatefulWidget {
   const ScanDocumentScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ScanDocumentScreen> createState() => _ScanDocumentScreenState();
+}
+
+class _ScanDocumentScreenState extends ConsumerState<ScanDocumentScreen> {
+  final PageController _pager = PageController();
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
+
+  void _syncPager(int index) {
+    if (!_pager.hasClients) return;
+    final shown = (_pager.page ?? _pager.initialPage.toDouble()).round();
+    if (shown != index) {
+      _pager.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(scanDocumentControllerProvider);
     final controller = ref.read(scanDocumentControllerProvider.notifier);
     final current = state.current;
     final mobile = PlatformSupport.supportsCameraAndCrop;
+    ref.listen(scanDocumentControllerProvider.select((s) => s.selected), (
+      _,
+      next,
+    ) {
+      _syncPager(next);
+    });
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          state.pages.isEmpty
-              ? 'Quét tài liệu'
-              : 'Quét tài liệu (${state.selected + 1}/${state.pages.length})',
-        ),
-      ),
-      body: current == null
-          ? _EmptyState(
-              mobile: mobile,
-              onScan: controller.scan,
-              onImport: controller.importImages,
-              error: state.error,
-            )
-          : Column(
-              children: [
-                Expanded(child: _PagePreview(page: current)),
-                if (state.error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Text(
-                      state.error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+    return Theme(
+      data: AppTheme.studio,
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: 'Quay lại',
+              icon: const Icon(LucideIcons.chevronLeft),
+              onPressed: () => Navigator.of(context).maybePop(),
+            ),
+            centerTitle: true,
+            title: current == null
+                ? const Text('Quét tài liệu')
+                : PagePill(
+                    current: state.selected + 1,
+                    total: state.pages.length,
+                  ),
+            actions: current == null
+                ? null
+                : [
+                    IconButton(
+                      tooltip: mobile ? 'Quét thêm trang' : 'Thêm ảnh',
+                      icon: const Icon(LucideIcons.plus),
+                      onPressed: state.busy ? null : controller.scan,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 12, left: 4),
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 38),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        onPressed: state.canExport
+                            ? () => _showExport(context, ref)
+                            : null,
+                        child: Text(state.busy ? 'Đang xuất...' : 'Xuất file'),
                       ),
                     ),
-                  ),
-                if (state.status == ScanStatus.success &&
-                    state.outputPath != null)
-                  ResultBar(path: state.outputPath!, title: 'Đã xuất PDF'),
-                _FilterBar(
-                  selected: current.filter,
-                  enabled: !state.busy,
-                  onSelect: (f) => controller.setFilter(f),
-                  onApplyAll: () =>
-                      controller.setFilter(current.filter, allPages: true),
-                ),
-                _ToolBar(
-                  enabled: !state.busy,
-                  canCrop: mobile,
-                  canOcr: OcrService.isSupported,
-                  onErase: () => _runEraser(context, controller),
-                  onPerspective: () => _runPerspective(context, controller),
-                  onWatermark: () => _showWatermark(context),
-                  onSign: () => _runSign(context, controller, current),
-                  onSearchablePdf: () => controller.export(
-                    requestUnlock: () => showUnlockDialog(context),
-                    searchable: true,
-                  ),
-                  onRotate: controller.rotate,
-                  onCrop: controller.crop,
-                  onAdjust: () => _showAdjust(context, current, controller),
-                  onOcr: () => _runOcr(context, controller),
-                  onSaveImages: () => _saveImages(context, controller),
-                  onDelete: controller.removeCurrent,
-                ),
-                _Thumbnails(state: state, controller: controller),
-                if (state.busy) LinearProgressIndicator(value: state.progress),
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: SegmentedButton<ScanPaper>(
-                    showSelectedIcon: false,
-                    segments: [
-                      for (final v in ScanPaper.values)
-                        ButtonSegment(value: v, label: Text(v.label)),
-                    ],
-                    selected: {state.paper},
-                    onSelectionChanged: state.busy
-                        ? null
-                        : (s) => controller.setPaper(s.first),
-                  ),
-                ),
-                SafeArea(
-                  minimum: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: state.busy ? null : controller.scan,
-                        icon: Icon(
-                          mobile
-                              ? Icons.add_a_photo_outlined
-                              : Icons.add_photo_alternate_outlined,
-                        ),
-                        label: Text(mobile ? 'Quét thêm' : 'Thêm ảnh'),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: state.canExport
-                              ? () => controller.export(
-                                  requestUnlock: () =>
-                                      showUnlockDialog(context),
-                                )
-                              : null,
-                          child: Text(
-                            state.busy
-                                ? 'Đang xuất...'
-                                : 'Xuất PDF (${state.pages.length} trang)',
-                          ),
+                  ],
+          ),
+          body: current == null
+              ? _EmptyState(
+                  mobile: mobile,
+                  onScan: controller.scan,
+                  onImport: controller.importImages,
+                  error: state.error,
+                )
+              : Column(
+                  children: [
+                    Expanded(
+                      child: PageView.builder(
+                        controller: _pager,
+                        itemCount: state.pages.length,
+                        onPageChanged: controller.select,
+                        itemBuilder: (_, i) => _PageCanvas(
+                          key: ValueKey(state.pages[i].id),
+                          page: state.pages[i],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    if (state.error != null)
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          state.error!,
+                          style: const TextStyle(color: Color(0xFFF87171)),
+                        ),
+                      ),
+                    if (state.status == ScanStatus.success &&
+                        state.outputPath != null)
+                      ResultBar(path: state.outputPath!, title: 'Đã xuất PDF'),
+                    if (state.busy)
+                      LinearProgressIndicator(value: state.progress),
+                    _Thumbnails(state: state, controller: controller),
+                    _StudioToolbar(
+                      enabled: !state.busy,
+                      canCrop: mobile,
+                      canOcr: OcrService.isSupported,
+                      onPerspective: () => _runPerspective(context, controller),
+                      onFilters: () => showAppBottomSheet<void>(
+                        context: context,
+                        title: 'Bộ lọc',
+                        builder: (_) => const FilterPanel(),
+                      ),
+                      onRotate: controller.rotate,
+                      onCrop: controller.crop,
+                      onAdjust: () => showAppBottomSheet<void>(
+                        context: context,
+                        title: 'Độ sáng / Tương phản',
+                        builder: (_) => const AdjustPanel(),
+                      ),
+                      onErase: () => _runEraser(context, controller),
+                      onWatermark: () => showAppBottomSheet<void>(
+                        context: context,
+                        title: 'Đóng dấu',
+                        builder: (_) => const WatermarkPanel(),
+                      ),
+                      onSign: () => _runSign(context, controller, current),
+                      onOcr: () => _runOcr(context, ref),
+                      onDelete: controller.removeCurrent,
+                    ),
+                    const SafeArea(top: false, child: SizedBox(height: 4)),
+                  ],
                 ),
-              ],
-            ),
+        ),
+      ),
     );
   }
 }
@@ -155,124 +192,208 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.document_scanner_outlined, size: 72),
-            const SizedBox(height: 16),
-            Text(
-              mobile
-                  ? 'Chụp giấy tờ, ứng dụng tự nhận diện cạnh giấy,\ncắt thẳng và làm rõ chữ.'
-                  : 'Chọn ảnh chụp tài liệu để làm rõ chữ và xuất thành PDF.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: onScan,
-              icon: Icon(mobile ? Icons.photo_camera : Icons.image_outlined),
-              label: Text(mobile ? 'Bắt đầu quét' : 'Chọn ảnh'),
-            ),
-            if (mobile) ...[
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: onImport,
-                child: const Text('Nhập ảnh từ file'),
-              ),
-            ],
-            if (error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Text(
-                  error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ),
-          ],
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        EmptyStateWidget(
+          icon: LucideIcons.scanLine,
+          title: mobile ? 'Bắt đầu quét' : 'Chọn ảnh tài liệu',
+          message: mobile
+              ? 'Chụp giấy tờ, ứng dụng tự nhận cạnh giấy, cắt thẳng và làm rõ chữ.'
+              : 'Chọn ảnh chụp tài liệu để làm rõ chữ và xuất thành PDF.',
+          actionLabel: mobile ? 'Mở máy quét' : 'Chọn ảnh',
+          onAction: onScan,
         ),
-      ),
+        if (mobile)
+          TextButton(
+            onPressed: onImport,
+            child: const Text('Nhập ảnh từ file'),
+          ),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              error!,
+              style: const TextStyle(color: Color(0xFFF87171)),
+            ),
+          ),
+      ],
     );
   }
 }
 
-class _PagePreview extends StatelessWidget {
-  const _PagePreview({required this.page});
+/// Một trang trong PageView: chụm để phóng; chỉ cho kéo khi đã phóng to
+/// (để vuốt ngang vẫn chuyển được trang).
+class _PageCanvas extends StatefulWidget {
+  const _PageCanvas({super.key, required this.page});
   final ScanPage page;
 
   @override
+  State<_PageCanvas> createState() => _PageCanvasState();
+}
+
+class _PageCanvasState extends State<_PageCanvas> {
+  final TransformationController _tc = TransformationController();
+  bool _zoomed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tc.addListener(() {
+      final z = _tc.value.getMaxScaleOnAxis() > 1.02;
+      if (z != _zoomed) setState(() => _zoomed = z);
+    });
+  }
+
+  @override
+  void dispose() {
+    _tc.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final page = widget.page;
     final path = page.previewPath;
-    return Container(
-      color: Colors.black12,
-      width: double.infinity,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (path != null)
-            InteractiveViewer(
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        if (path != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+            child: InteractiveViewer(
+              transformationController: _tc,
               maxScale: 5,
-              child: Image.file(
-                File(path),
-                key: ValueKey(path),
-                fit: BoxFit.contain,
+              panEnabled: _zoomed,
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black54,
+                      blurRadius: 18,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: Image.file(
+                  File(path),
+                  key: ValueKey(path),
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
-          if (page.processing || path == null)
-            const CircularProgressIndicator(),
-          if (page.signatures.isNotEmpty)
-            Positioned(
-              top: 8,
-              right: 8,
-              child: Chip(
-                avatar: const Icon(Icons.draw_outlined, size: 16),
-                label: Text('${page.signatures.length} chữ ký'),
-              ),
+          ),
+        if (page.processing || path == null) const CircularProgressIndicator(),
+        if (page.signatures.isNotEmpty)
+          Positioned(
+            top: 6,
+            right: 14,
+            child: Chip(
+              avatar: const Icon(LucideIcons.penLine, size: 14),
+              label: Text('${page.signatures.length} chữ ký'),
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }
 
-class _FilterBar extends StatelessWidget {
-  const _FilterBar({
-    required this.selected,
+/// Thanh công cụ cuộn ngang: icon phía trên, chữ nhỏ phía dưới.
+class _StudioToolbar extends StatelessWidget {
+  const _StudioToolbar({
     required this.enabled,
-    required this.onSelect,
-    required this.onApplyAll,
+    required this.canCrop,
+    required this.canOcr,
+    required this.onPerspective,
+    required this.onFilters,
+    required this.onRotate,
+    required this.onCrop,
+    required this.onAdjust,
+    required this.onErase,
+    required this.onWatermark,
+    required this.onSign,
+    required this.onOcr,
+    required this.onDelete,
   });
 
-  final ScanFilter selected;
   final bool enabled;
-  final ValueChanged<ScanFilter> onSelect;
-  final VoidCallback onApplyAll;
+  final bool canCrop;
+  final bool canOcr;
+  final VoidCallback onPerspective;
+  final VoidCallback onFilters;
+  final VoidCallback onRotate;
+  final VoidCallback onCrop;
+  final VoidCallback onAdjust;
+  final VoidCallback onErase;
+  final VoidCallback onWatermark;
+  final VoidCallback onSign;
+  final VoidCallback onOcr;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
+    VoidCallback? on(VoidCallback f) => enabled ? f : null;
+    return Container(
+      height: 70,
+      decoration: const BoxDecoration(
+        color: AppColors.studioBar,
+        border: Border(top: BorderSide(color: AppColors.studioBorder)),
+      ),
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         children: [
-          for (final f in ScanFilter.values)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: ChoiceChip(
-                label: Text(f.label),
-                selected: f == selected,
-                onSelected: enabled ? (_) => onSelect(f) : null,
-              ),
+          StudioToolButton(
+            icon: LucideIcons.scan,
+            label: 'Chỉnh 4 góc',
+            onTap: on(onPerspective),
+          ),
+          StudioToolButton(
+            icon: LucideIcons.wandSparkles,
+            label: 'Bộ lọc',
+            onTap: on(onFilters),
+          ),
+          StudioToolButton(
+            icon: LucideIcons.rotateCw,
+            label: 'Xoay',
+            onTap: on(onRotate),
+          ),
+          if (canCrop)
+            StudioToolButton(
+              icon: LucideIcons.crop,
+              label: 'Cắt',
+              onTap: on(onCrop),
             ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: ActionChip(
-              avatar: const Icon(Icons.done_all, size: 18),
-              label: const Text('Áp dụng mọi trang'),
-              onPressed: enabled ? onApplyAll : null,
+          StudioToolButton(
+            icon: LucideIcons.sunMedium,
+            label: 'Sáng / TP',
+            onTap: on(onAdjust),
+          ),
+          StudioToolButton(
+            icon: LucideIcons.eraser,
+            label: 'Bút xoá',
+            onTap: on(onErase),
+          ),
+          StudioToolButton(
+            icon: LucideIcons.stamp,
+            label: 'Đóng dấu',
+            onTap: on(onWatermark),
+          ),
+          StudioToolButton(
+            icon: LucideIcons.penLine,
+            label: 'Ký tên',
+            onTap: on(onSign),
+          ),
+          if (canOcr)
+            StudioToolButton(
+              icon: LucideIcons.textSelect,
+              label: 'OCR',
+              onTap: on(onOcr),
             ),
+          StudioToolButton(
+            icon: LucideIcons.trash2,
+            label: 'Xoá trang',
+            onTap: on(onDelete),
           ),
         ],
       ),
@@ -280,176 +401,81 @@ class _FilterBar extends StatelessWidget {
   }
 }
 
-class _ToolBar extends StatelessWidget {
-  const _ToolBar({
-    required this.enabled,
-    required this.canCrop,
-    required this.canOcr,
-    required this.onErase,
-    required this.onPerspective,
-    required this.onWatermark,
-    required this.onSign,
-    required this.onSearchablePdf,
-    required this.onRotate,
-    required this.onCrop,
-    required this.onAdjust,
-    required this.onOcr,
-    required this.onSaveImages,
-    required this.onDelete,
-  });
-
-  final bool enabled;
-  final bool canCrop;
-  final bool canOcr;
-  final VoidCallback onErase;
-  final VoidCallback onPerspective;
-  final VoidCallback onWatermark;
-  final VoidCallback onSign;
-  final VoidCallback onSearchablePdf;
-  final VoidCallback onRotate;
-  final VoidCallback onCrop;
-  final VoidCallback onAdjust;
-  final VoidCallback onOcr;
-  final VoidCallback onSaveImages;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget item(IconData icon, String label, VoidCallback onTap) =>
-        TextButton.icon(
-          onPressed: enabled ? onTap : null,
-          icon: Icon(icon),
-          label: Text(label),
-        );
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        children: [
-          item(Icons.rotate_right, 'Xoay', onRotate),
-          if (canCrop) item(Icons.crop, 'Cắt', onCrop),
-          item(Icons.tune, 'Sáng / Tương phản', onAdjust),
-          item(Icons.crop_free, 'Chỉnh 4 góc', onPerspective),
-          item(Icons.cleaning_services_outlined, 'Bút xoá', onErase),
-          item(Icons.draw_outlined, 'Ký tên', onSign),
-          item(Icons.branding_watermark_outlined, 'Đóng dấu', onWatermark),
-          if (canOcr) item(Icons.text_snippet_outlined, 'Trích văn bản', onOcr),
-          if (canOcr)
-            item(
-              Icons.picture_as_pdf_outlined,
-              'PDF tìm kiếm được',
-              onSearchablePdf,
-            ),
-          item(Icons.photo_library_outlined, 'Lưu ảnh JPG', onSaveImages),
-          item(Icons.delete_outline, 'Xoá trang', onDelete),
-        ],
-      ),
-    );
-  }
-}
-
-Future<void> _showAdjust(
-  BuildContext context,
-  ScanPage page,
-  ScanDocumentController controller,
-) async {
-  await showModalBottomSheet<void>(
+/// Bảng "Xuất file": khổ giấy + PDF / PDF tìm kiếm được / ảnh JPG.
+Future<void> _showExport(BuildContext context, WidgetRef ref) {
+  return showAppBottomSheet<void>(
     context: context,
-    builder: (_) => _AdjustSheet(page: page, controller: controller),
-  );
-}
-
-class _AdjustSheet extends StatefulWidget {
-  const _AdjustSheet({required this.page, required this.controller});
-  final ScanPage page;
-  final ScanDocumentController controller;
-
-  @override
-  State<_AdjustSheet> createState() => _AdjustSheetState();
-}
-
-class _AdjustSheetState extends State<_AdjustSheet> {
-  late double _brightness = widget.page.brightness.toDouble();
-  late double _contrast = widget.page.contrast;
-
-  void _apply({bool all = false}) => widget.controller.setAdjust(
-    _brightness.round(),
-    _contrast,
-    allPages: all,
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    title: 'Xuất file',
+    builder: (sheet) => Consumer(
+      builder: (context, ref, _) {
+        final state = ref.watch(scanDocumentControllerProvider);
+        final controller = ref.read(scanDocumentControllerProvider.notifier);
+        final canOcr = OcrService.isSupported;
+        return Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                const SizedBox(width: 90, child: Text('Độ sáng')),
-                Expanded(
-                  child: Slider(
-                    min: -100,
-                    max: 100,
-                    divisions: 40,
-                    value: _brightness,
-                    label: _brightness.round().toString(),
-                    onChanged: (v) => setState(() => _brightness = v),
-                    onChangeEnd: (_) => _apply(),
-                  ),
-                ),
+            Text('Khổ giấy', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<ScanPaper>(
+              showSelectedIcon: false,
+              segments: [
+                for (final v in ScanPaper.values)
+                  ButtonSegment(value: v, label: Text(v.label)),
               ],
+              selected: {state.paper},
+              onSelectionChanged: (s) => controller.setPaper(s.first),
             ),
-            Row(
-              children: [
-                const SizedBox(width: 90, child: Text('Tương phản')),
-                Expanded(
-                  child: Slider(
-                    min: 0.5,
-                    max: 2.0,
-                    divisions: 30,
-                    value: _contrast,
-                    label: _contrast.toStringAsFixed(2),
-                    onChanged: (v) => setState(() => _contrast = v),
-                    onChangeEnd: (_) => _apply(),
-                  ),
-                ),
-              ],
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () {
+                Navigator.pop(sheet);
+                controller.export(
+                  requestUnlock: () => showUnlockDialog(context),
+                );
+              },
+              icon: const Icon(LucideIcons.fileText, size: 18),
+              label: Text('Xuất PDF (${state.pages.length} trang)'),
             ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _brightness = 0;
-                      _contrast = 1.0;
-                    });
-                    _apply();
-                  },
-                  child: const Text('Đặt lại'),
-                ),
-                TextButton(
-                  onPressed: () {
-                    _apply(all: true);
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('Áp dụng mọi trang'),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Xong'),
-                ),
-              ],
+            if (canOcr) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(sheet);
+                  controller.export(
+                    requestUnlock: () => showUnlockDialog(context),
+                    searchable: true,
+                  );
+                },
+                icon: const Icon(LucideIcons.fileSearch, size: 18),
+                label: const Text('PDF tìm kiếm được'),
+              ),
+            ],
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(sheet);
+                _saveImages(context, controller);
+              },
+              icon: const Icon(LucideIcons.images, size: 18),
+              label: const Text('Lưu ảnh JPG'),
             ),
           ],
-        ),
-      ),
-    );
-  }
+        );
+      },
+    ),
+  );
+}
+
+Future<void> _saveImages(
+  BuildContext context,
+  ScanDocumentController controller,
+) async {
+  final paths = await controller.exportImages();
+  if (paths.isEmpty) return;
+  await SharePlus.instance.share(
+    ShareParams(files: [for (final p in paths) XFile(p)]),
+  );
 }
 
 Future<void> _runPerspective(
@@ -458,11 +484,9 @@ Future<void> _runPerspective(
 ) async {
   final base = await controller.prepareEditBase();
   if (base == null || !context.mounted) return;
-  final quad = await Navigator.of(context).push<List<double>>(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => ScanPerspectiveScreen(basePath: base),
-    ),
+  final quad = await pushStudio<List<double>>(
+    context,
+    (_) => ScanPerspectiveScreen(basePath: base),
   );
   if (quad == null) return;
   await controller.applyPerspective(quad);
@@ -475,64 +499,11 @@ Future<void> _runSign(
 ) async {
   final base = controller.signatureBase();
   if (base == null) return;
-  final result = await Navigator.of(context).push<List<SignaturePlacement>>(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) =>
-          SignaturePlaceScreen(imagePath: base, initial: page.signatures),
-    ),
+  final result = await pushStudio<List<SignaturePlacement>>(
+    context,
+    (_) => SignaturePlaceScreen(imagePath: base, initial: page.signatures),
   );
   if (result != null) controller.setSignatures(result);
-}
-
-Future<void> _showWatermark(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  builder: (_) => const _WatermarkSheet(),
-);
-
-/// Bật/tắt và chỉnh dấu chữ sẽ đóng lên mọi trang khi xuất PDF hoặc ảnh JPG.
-class _WatermarkSheet extends ConsumerWidget {
-  const _WatermarkSheet();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(scanDocumentControllerProvider);
-    final controller = ref.read(scanDocumentControllerProvider.notifier);
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          8,
-          16,
-          16 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Đóng dấu chống giả mạo'),
-                subtitle: const Text(
-                  'Áp dụng cho mọi trang khi xuất PDF / ảnh JPG',
-                ),
-                value: state.watermarkOn,
-                onChanged: controller.setWatermarkOn,
-              ),
-              if (state.watermarkOn)
-                WatermarkSettings(
-                  value: state.watermark,
-                  onChanged: controller.setWatermark,
-                  previewAspect: 595 / 300,
-                  previewWidthPt: 595,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 Future<void> _runEraser(
@@ -541,131 +512,33 @@ Future<void> _runEraser(
 ) async {
   final base = await controller.prepareEditBase();
   if (base == null || !context.mounted) return;
-  final strokes = await Navigator.of(context).push<List<EraseStroke>>(
-    MaterialPageRoute(
-      fullscreenDialog: true,
-      builder: (_) => ScanEraserScreen(
-        basePath: base,
-        render: (s) => controller.renderErasePreview(base, s),
-      ),
+  final strokes = await pushStudio<List<EraseStroke>>(
+    context,
+    (_) => ScanEraserScreen(
+      basePath: base,
+      render: (s) => controller.renderErasePreview(base, s),
     ),
   );
   if (strokes == null || strokes.isEmpty) return;
   await controller.applyErase(strokes);
 }
 
-Future<void> _runOcr(
-  BuildContext context,
-  ScanDocumentController controller,
-) async {
+Future<void> _runOcr(BuildContext context, WidgetRef ref) async {
+  final controller = ref.read(scanDocumentControllerProvider.notifier);
+  final image = ref.read(scanDocumentControllerProvider).current?.previewPath;
   final text = await controller.recognizeText();
   if (text == null || !context.mounted) return;
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => _OcrSheet(initialText: text, controller: controller),
-  );
-}
-
-/// Văn bản OCR có thể sửa nhanh, sao chép, chia sẻ hoặc lưu thành .txt.
-class _OcrSheet extends StatefulWidget {
-  const _OcrSheet({required this.initialText, required this.controller});
-
-  final String initialText;
-  final ScanDocumentController controller;
-
-  @override
-  State<_OcrSheet> createState() => _OcrSheetState();
-}
-
-class _OcrSheetState extends State<_OcrSheet> {
-  late final TextEditingController _text = TextEditingController(
-    text: widget.initialText,
-  );
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  void _toast(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-
-  @override
-  Widget build(BuildContext context) {
-    final inset = MediaQuery.viewInsetsOf(context).bottom;
-    return Padding(
-      padding: EdgeInsets.only(bottom: inset),
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.75,
-        child: Column(
-          children: [
-            ListTile(
-              title: const Text('Văn bản nhận dạng'),
-              subtitle: const Text(
-                'Xử lý trên máy, không gửi lên mạng. Chạm vào chữ để sửa.',
-              ),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.copy),
-                    tooltip: 'Sao chép',
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: _text.text));
-                      if (mounted) _toast('Đã sao chép');
-                    },
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.save_alt),
-                    tooltip: 'Lưu file .txt và chia sẻ',
-                    onPressed: () async {
-                      final path = await widget.controller.saveText(_text.text);
-                      if (path == null || !mounted) return;
-                      await SharePlus.instance.share(
-                        ShareParams(files: [XFile(path)]),
-                      );
-                    },
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.share),
-                    tooltip: 'Chia sẻ văn bản',
-                    onPressed: () =>
-                        SharePlus.instance.share(ShareParams(text: _text.text)),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: TextField(
-                  controller: _text,
-                  maxLines: null,
-                  expands: true,
-                  textAlignVertical: TextAlignVertical.top,
-                  decoration: const InputDecoration(border: InputBorder.none),
-                ),
-              ),
-            ),
-          ],
-        ),
+  await pushStudio<void>(
+    context,
+    (_) => ScanOcrScreen(
+      imagePath: image,
+      initialText: text,
+      controller: controller,
+      onSearchablePdf: () => controller.export(
+        requestUnlock: () => showUnlockDialog(context),
+        searchable: true,
       ),
-    );
-  }
-}
-
-Future<void> _saveImages(
-  BuildContext context,
-  ScanDocumentController controller,
-) async {
-  final paths = await controller.exportImages();
-  if (paths.isEmpty || !context.mounted) return;
-  await SharePlus.instance.share(
-    ShareParams(files: [for (final p in paths) XFile(p)]),
+    ),
   );
 }
 
@@ -677,12 +550,12 @@ class _Thumbnails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    if (state.pages.length < 2) return const SizedBox.shrink();
     return SizedBox(
-      height: 84,
+      height: 64,
       child: ReorderableListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         buildDefaultDragHandles: true,
         itemCount: state.pages.length,
         onReorderItem: state.busy ? (_, _) {} : controller.reorder,
@@ -700,25 +573,21 @@ class _Thumbnails extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     border: Border.all(
-                      color: selected ? scheme.primary : scheme.outlineVariant,
-                      width: selected ? 3 : 1,
+                      color: selected
+                          ? AppColors.studioAccent
+                          : AppColors.studioBorder,
+                      width: selected ? 2.5 : 1,
                     ),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: path == null
-                        ? const Center(
-                            child: SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          )
+                        ? const SizedBox.shrink()
                         : Image.file(
                             File(path),
                             fit: BoxFit.cover,
-                            cacheWidth: 160,
+                            cacheWidth: 140,
                           ),
                   ),
                 ),

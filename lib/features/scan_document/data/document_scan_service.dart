@@ -124,6 +124,7 @@ class DocumentScanService {
     int quarterTurns, {
     int brightness = 0,
     double contrast = 1.0,
+    int? maxSide,
   }) async {
     final work = await _work();
     return compute(
@@ -133,8 +134,8 @@ class DocumentScanService {
         outputPath: p.join(work.path, 'pv_${_uniqueName('.jpg')}'),
         filterIndex: filter.index,
         quarterTurns: quarterTurns,
-        maxSide: previewMaxSide,
-        quality: 80,
+        maxSide: maxSide ?? previewMaxSide,
+        quality: maxSide == null ? 80 : 70,
         brightness: brightness,
         contrast: contrast,
       ),
