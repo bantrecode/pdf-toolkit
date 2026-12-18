@@ -84,12 +84,19 @@ jobs:
         shell: pwsh
         run: |
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath PdfToolkit-windows-x64.zip
-          (Get-FileHash PdfToolkit-windows-x64.zip -Algorithm SHA256).Hash.ToLower() + "  PdfToolkit-windows-x64.zip" | Out-File SHA256SUMS-windows.txt -Encoding ascii
+          $ver = ('${{ github.ref_name }}' -replace '^v','')
+          if ($ver -notmatch '^\d+\.\d+\.\d+$') { $ver = '0.0.0' }
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DAppVersion=$ver" installer\pdf_toolkit.iss
+          Move-Item "build/installer/PdfToolkit-Setup-$ver.exe" PdfToolkit-Setup.exe
+          $lines = foreach ($f in 'PdfToolkit-windows-x64.zip','PdfToolkit-Setup.exe') { (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() + "  $f" }
+          $lines | Out-File SHA256SUMS-windows.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
             PdfToolkit-windows-x64.zip
+            PdfToolkit-Setup.exe
             SHA256SUMS-windows.txt
 
   release:

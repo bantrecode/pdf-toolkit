@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.pdftoolkit" "\0"
-            VALUE "FileDescription", "pdf_toolkit" "\0"
+            VALUE "FileDescription", "PDF Toolkit" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "pdf_toolkit" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.pdftoolkit. All rights reserved." "\0"
             VALUE "OriginalFilename", "pdf_toolkit.exe" "\0"
-            VALUE "ProductName", "pdf_toolkit" "\0"
+            VALUE "ProductName", "PDF Toolkit" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
