@@ -24,12 +24,14 @@ class ToolsTab extends ConsumerWidget {
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            sliver: SliverGrid.count(
-              crossAxisCount: 3,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.95,
-              children: [
+            sliver: SliverGrid(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 130,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.95,
+              ),
+              delegate: SliverChildListDelegate([
                 for (final t in ref.watch(allToolsProvider))
                   ToolGridItem(
                     icon: t.icon,
@@ -38,7 +40,7 @@ class ToolsTab extends ConsumerWidget {
                     badge: t.badge,
                     onTap: () => t.open(context),
                   ),
-              ],
+              ]),
             ),
           ),
         ],

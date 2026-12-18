@@ -78,13 +78,15 @@ class HomeTab extends ConsumerWidget {
           const SizedBox(height: 24),
           Text('Công cụ nhanh', style: text.titleLarge),
           const SizedBox(height: 12),
-          GridView.count(
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 4,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 0.78,
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 100,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 0.78,
+            ),
             children: [
               for (final t in ref.watch(quickToolsProvider))
                 ToolGridItem(

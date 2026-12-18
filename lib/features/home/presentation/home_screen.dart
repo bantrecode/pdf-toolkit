@@ -47,13 +47,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: [
-          HomeTab(onSeeAllFiles: () => _go(1)),
-          FilesTab(onScan: _openScan),
-          const ToolsTab(),
-        ],
+      // Màn hình rộng (Windows/máy tính bảng): giới hạn bề rộng nội dung cho dễ nhìn.
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: IndexedStack(
+            index: _index,
+            children: [
+              HomeTab(onSeeAllFiles: () => _go(1)),
+              FilesTab(onScan: _openScan),
+              const ToolsTab(),
+            ],
+          ),
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
